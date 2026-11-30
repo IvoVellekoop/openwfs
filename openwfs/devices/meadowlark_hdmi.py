@@ -167,6 +167,7 @@ class SLMBlinkHDMI(SLM):
 
         Args:
             voltage_bits: The lookup table to be loaded. The lookup table must have 2**bit_depth values, and tells how each grey value is mapped to the voltage value. The values of the lookup table must be in the range of 0 to 2**(bit_depth + 2) - 1. For example, for a 10-bit SLM, the values must be in the range of 0 to 4095. For example to load a linear lookup table, voltage_bits = np.arange(2**slm.bit_depth) * 4.
+            to_permanent_memory: Saves the lookup table into the permanent memory of the SLM such that it is loaded after turning the SLM off and on.
         """
 
         filename = self._create_lut_file(voltage_bits)
