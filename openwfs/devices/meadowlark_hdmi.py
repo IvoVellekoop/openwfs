@@ -178,7 +178,6 @@ class SLMBlinkHDMI(SLM):
         self._hardware_lookup_table = voltage_bits
 
         if to_permanent_memory:
-            self._store_lookup_table()
             status = self.handler.blink_lib.Store_lut(self.slm_blink_index)
             if status == 0:
                 raise RuntimeError("Storing the table on the SLM failed")
