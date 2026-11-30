@@ -161,9 +161,9 @@ class SLMBlinkHDMI(SLM):
 
         return self._hardware_lookup_table
 
-    def set_hardware_lookup_table(self, voltage_bits: np.ndarray, to_permament_memory: bool = False) -> None:
+    def set_hardware_lookup_table(self, voltage_bits: np.ndarray, to_permanent_memory: bool = False) -> None:
         """
-        Load a lookup table on the SLM using the Blink software. This lookup table is unloaded when the SLM is turned off. If to_permament_memory is set to True, the lookup table will be stored in the permanent memory of the SLM and will be kept even after the SLM is turned off.
+        Load a lookup table on the SLM using the Blink software. This lookup table is unloaded when the SLM is turned off. If to_permanent_memory is set to True, the lookup table will be stored in the permanent memory of the SLM and will be kept even after the SLM is turned off.
 
         Args:
             voltage_bits: The lookup table to be loaded. The lookup table must have 2**bit_depth values, and tells how each grey value is mapped to the voltage value. The values of the lookup table must be in the range of 0 to 2**(bit_depth + 2) - 1. For example, for a 10-bit SLM, the values must be in the range of 0 to 4095. For example to load a linear lookup table, voltage_bits = np.arange(2**slm.bit_depth) * 4.
@@ -176,7 +176,7 @@ class SLMBlinkHDMI(SLM):
             raise RuntimeError("Loading the table on the SLM failed")
         self._hardware_lookup_table = voltage_bits
 
-        if to_permament_memory:
+        if to_permanent_memory:
             self._store_lookup_table()
             status = self.handler.blink_lib.Store_lut(self.slm_blink_index)
             if status == 0:
