@@ -2,6 +2,7 @@ from typing import Union, Sequence, Optional
 
 import numpy as np
 from astropy.units import Quantity
+import torch
 
 from .utilities import ExtentType, CoordinateType, unitless
 from scipy.special import j1
@@ -175,8 +176,28 @@ def propagation(
 
     """
     offset = np.multiply(offset, -1) if offset is not None else None
+    y, x = coordinate_range(
+        shape,
+        extent,
+        offset=offset,
+    )
+
+    # Use the same backend, device, and dtype as the tensor parameter.
+    if isinstance(distance, torch.Tensor):
+        x = torch.as_tensor(
+            unitless(x),
+            device=distance.device,
+            dtype=distance.dtype,
+        )
+        y = torch.as_tensor(
+            unitless(y),
+            device=distance.device,
+            dtype=distance.dtype,
+        )
+
     return patterns_f.propagation(
-        *coordinate_range(shape, extent, offset=offset),
+        x,
+        y,
         distance=distance,
         wavelength=wavelength,
         refractive_index=refractive_index,
