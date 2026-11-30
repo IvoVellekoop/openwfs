@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import Union, Sequence, Optional
 
+from array_api_compat import array_namespace
 import cv2
 import numpy as np
 from astropy import units as u
@@ -47,8 +48,12 @@ def unitless(data: ArrayLike) -> np.ndarray:
     """
     if isinstance(data, Quantity):
         return data.to_value(u.dimensionless_unscaled)
-    else:
-        return np.array(data)
+    try:
+        xp = array_namespace(data)
+        return xp.asarray(data)
+    except TypeError:
+        # Python scalars and other non-array inputs.
+        return np.asarray(data)
 
 
 @dataclass
