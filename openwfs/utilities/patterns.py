@@ -185,7 +185,7 @@ def propagation(
     if isinstance(distance, torch.Tensor):
         kwargs = {
             "dtype": distance.dtype,
-            "device": device(distance),
+            "device": distance.device,
         }
         x = torch.as_tensor(unitless(x), **kwargs)
         y = torch.as_tensor(unitless(y), **kwargs)
