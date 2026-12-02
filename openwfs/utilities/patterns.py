@@ -182,18 +182,13 @@ def propagation(
         offset=offset,
     )
 
-    # Use the same backend, device, and dtype as the tensor parameter.
     if isinstance(distance, torch.Tensor):
-        x = torch.as_tensor(
-            unitless(x),
-            device=distance.device,
-            dtype=distance.dtype,
-        )
-        y = torch.as_tensor(
-            unitless(y),
-            device=distance.device,
-            dtype=distance.dtype,
-        )
+        kwargs = {
+            "dtype": distance.dtype,
+            "device": device(distance),
+        }
+        x = torch.as_tensor(unitless(x), **kwargs)
+        y = torch.as_tensor(unitless(y), **kwargs)
 
     return patterns_f.propagation(
         x,

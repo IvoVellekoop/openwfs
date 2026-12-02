@@ -75,23 +75,27 @@ def propagation(
         refractive_index (ScalarType): refractive index of the medium in which the light is propagating.
         numerical_aperture (ScalarType): numerical aperture of the lens. This is used to convert the pupil-conjugate coordinates x and y to physical units (i.e. to convert from normalised pupil coodinates to k-space coordinates). An x and y of 1 correspond to the edge of the pupil, convering the full numerical aperture of the lens (applied by the phase mask).
     """
-    xp = array_namespace(x,y,distance,refractive_index)
+    xp = array_namespace(x, y, distance, refractive_index)
     k_0 = 2 * xp.pi / wavelength
     k_x = k_0 * numerical_aperture * x
     k_y = k_0 * numerical_aperture * y
     k_z_squared = (k_0 * refractive_index) ** 2 - k_x**2 - k_y**2
-    k_z = xp.sqrt(xp.maximum(k_z_squared, xp.full_like(k_z_squared, 1e-18)))
 
-    if distance.ndim == 0:
-        phase = k_z * distance
-    else:
-        k_z = xp.reshape(
-            k_z,
-            k_z.shape + (1,) * distance.ndim,
-        )
-        phase = k_z * distance
+    propagating = k_z_squared > 0
 
-    return unitless(phase)
+    safe_k_z_squared = xp.where(
+        propagating,
+        k_z_squared,
+        xp.ones_like(k_z_squared),
+    )
+
+    k_z = xp.where(
+        propagating,
+        xp.sqrt(safe_k_z_squared),
+        xp.zeros_like(k_z_squared),
+    )
+
+    return unitless(k_z * distance[..., None, None])
 
 
 def disk(
