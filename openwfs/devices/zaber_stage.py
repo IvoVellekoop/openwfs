@@ -115,8 +115,12 @@ class ZaberXYStage(Actuator):
             device_number_y = device_number_x if port_y == port_x else 0
 
         # Create stage objects
-        self.stage_x = ZaberLinearStage(port_x, device_number=device_number_x, protocol=protocol, axis_number=axis_number_x)
-        self.stage_y = ZaberLinearStage(port_y, device_number=device_number_y, protocol=protocol, axis_number=axis_number_y)
+        self.stage_x = ZaberLinearStage(
+            port_x, device_number=device_number_x, protocol=protocol, axis_number=axis_number_x
+        )
+        self.stage_y = ZaberLinearStage(
+            port_y, device_number=device_number_y, protocol=protocol, axis_number=axis_number_y
+        )
 
     @property
     def x(self) -> Quantity[u.um]:
