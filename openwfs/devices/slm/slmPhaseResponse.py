@@ -58,7 +58,7 @@ class SLMPhaseResponse(SLM):
     @phase_response.setter
     def phase_response(self, value: Tuple) -> None:
         self._phase_response = value
-        self.update_variables_processors()
+        self._update_variables_processors()
 
     def create_processor(self) -> None:
         """
@@ -91,9 +91,9 @@ class SLMPhaseResponse(SLM):
     @lookup_table.setter
     def lookup_table(self, lut: np.ndarray):
         SLM.lookup_table.fset(self, lut)
-        self.update_variables_processors()
+        self._update_variables_processors()
 
-    def update_variables_processors(self):
+    def _update_variables_processors(self):
         """
         Update all the processors with the new lut
         """
