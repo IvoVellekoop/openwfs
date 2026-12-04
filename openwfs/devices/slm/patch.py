@@ -264,23 +264,28 @@ class FrameBufferPatch(Patch):
                 data = data_int16[..., 0] << 2 | data_int16[..., 2]
 
             # flip data upside down, because the OpenGL convention is to have the origin at the bottom left,
-            # but we want it at the top left (like in numpy)
-            return data[::-1, :]
+            # but we want it at the top left (like in numpy). Removes empty dimension from the color channel
+            return np.reshape(data[::-1, :], shape)
 
-    def _draw_to_target(self, target_fbo=0):
+    def _draw_to_target(self, target_fbo=0, shape=None):
         """Draw the frame buffer to a specific target.
 
         Args:
             target_fbo: OpenGL framebuffer object ID. 0 means the screen (default).
+            shape: tuple of (height, width) of the target. If None, uses the SLM shape.
         """
+        if shape is None:
+            shape = self.context.slm.shape
+
         GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, target_fbo)
-        GL.glViewport(0, 0, self.context.slm.shape[1], self.context.slm.shape[0])
+        GL.glViewport(0, 0, shape[1], shape[0])
         super()._draw()  # Call parent's _draw method
 
     def _draw(self):
         """Draw to both the screen and the output buffer."""
         # Draw to the output buffer
         self._draw_to_target(self._output_buffer)
+
         # Draw to the screen
         self._draw_to_target(0)
 

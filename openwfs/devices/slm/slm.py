@@ -487,7 +487,13 @@ class SLM(Actuator, PhaseSLM):
                 self._context.__exit__(None, None, None)  # release context before updating clones
                 for clone in self._clones:
                     with clone.slm._context:  # noqa
-                        self._frame_buffer._draw()  # noqa - ok to access 'friend class'
+                        # Updates the slm clone window
+                        self._frame_buffer._draw_to_target(target_fbo=0, shape=clone.slm.shape)
+                        # Also update the output buffer of the clone SLM to be able to test that the slm clone works correctly on tests
+                        self._frame_buffer._draw_to_target(
+                            target_fbo=clone.slm._frame_buffer._output_buffer, shape=clone.slm.shape
+                        )
+
                         glfw.swap_buffers(clone.slm._window)  # noqa
                 self._context.__enter__()  # re-enter context
 
@@ -676,7 +682,7 @@ class SLM(Actuator, PhaseSLM):
             When the variable is cleared or leaves the current scope, the SLM window is closed.
             See `slm_demo.py` for an example.
         """
-        clone = _Clone(slm=SLM(monitor_id=monitor_id, shape=shape, pos=pos))
+        clone = _Clone(slm=SLM(monitor_id=monitor_id, shape=shape, pos=pos, encoding=self.encoding))
         self._clones.add(clone)
         return clone
 
