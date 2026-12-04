@@ -487,8 +487,9 @@ class SLM(Actuator, PhaseSLM):
                 self._context.__exit__(None, None, None)  # release context before updating clones
                 for clone in self._clones:
                     with clone.slm._context:  # noqa
+                        # Updates the slm clone window
                         self._frame_buffer._draw_to_target(target_fbo=0, shape=clone.slm.shape)
-                        # Updates the output buffer of the close SLM to be able to test that the slm clone works correctly
+                        # Also update the output buffer of the clone SLM to be able to test that the slm clone works correctly on tests
                         self._frame_buffer._draw_to_target(
                             target_fbo=clone.slm._frame_buffer._output_buffer, shape=clone.slm.shape
                         )

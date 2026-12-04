@@ -272,6 +272,7 @@ class FrameBufferPatch(Patch):
 
         Args:
             target_fbo: OpenGL framebuffer object ID. 0 means the screen (default).
+            shape: tuple of (height, width) of the target. If None, uses the SLM shape.
         """
         if shape is None:
             shape = self.context.slm.shape
