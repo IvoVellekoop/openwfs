@@ -891,7 +891,7 @@ def test_vector_z_stage_matches_scalar_loop():
         # compare extent of propagated field and propagated field z
         assert np.all(get_extent(propagated_field) == get_extent(propagated_field_z)[1:])
         assert np.all(get_extent(psf) == get_extent(psf_z)[1:])
-        
+
         # NOTE: the margins on this test are very small (10^-15), any deviation, even small, means the code is wrong somewhere, do not fix this by
         # increasing the absolute and relative margins of the test, find the bug and fix it!!!
         np.testing.assert_allclose(
