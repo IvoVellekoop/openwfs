@@ -445,7 +445,7 @@ class _PSF(Processor):
 
         psf = xp.abs(xp.fft.ifftn(pupil_field, axes=(-2, -1))) ** 2
 
-        pupil_field = patterns.disk(self.data_shape[1:], radius=1.0, extent=pupil_extent)
+        pupil_field = patterns.disk(self.data_shape[-2:], radius=1.0, extent=pupil_extent)
         pupil_area = np.sum(pupil_field)  # TODO (efficiency): compute area directly from radius
 
         # Only use the spatial dimensions for normalization and not the z dimension if it exists
@@ -467,7 +467,7 @@ class _PSF(Processor):
 
         # z is the first dimension and has no spatial extent
         psf_extent = Quantity(
-            np.asarray(psf.shape[1:])
+            np.asarray(psf.shape[-2:])
             * self.pupil_field.wavelength
             / (self._numerical_aperture * Quantity(pupil_extent))
         )
