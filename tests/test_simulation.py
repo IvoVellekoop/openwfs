@@ -861,8 +861,8 @@ def test_vector_z_stage_matches_scalar_loop():
     psf_z = micz.psf.read()
     imgs_z = micz.read()
 
-    assert propagated_field_z.shape[-1] == len(distances)
-    assert psf_z.shape[-1] == len(distances)
+    assert propagated_field_z.shape[0] == len(distances)
+    assert psf_z.shape[0] == len(distances)
 
     # Compare each z-slice with the scalar microscope
     for index, distance in enumerate(distances):

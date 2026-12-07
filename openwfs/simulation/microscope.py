@@ -389,7 +389,7 @@ class _Propagator(Processor):
 
             # add a z dimension to the pupil field if the phase has a z dimension
             if phase.ndim == 3:
-                pupil_field = pupil_field[:, :, None]
+                pupil_field = pupil_field
                 pupil_extent = (*pupil_extent, 0)
 
             pupil_field = pupil_field * np.exp(1j * phase)
@@ -402,7 +402,7 @@ class _Propagator(Processor):
     @property
     def data_shape(self) -> tuple:
         if np.ndim(self.z_stage.position) > 0:
-            return (*self._data_shape, len(self.z_stage.position))
+            return (len(self.z_stage.position), *self._data_shape)
 
         return self._data_shape
 
@@ -443,7 +443,7 @@ class _PSF(Processor):
         xp = array_namespace(pupil_field)
         pupil_extent = get_extent(pupil_field)[:2]
 
-        psf = xp.abs(xp.fft.ifftn(pupil_field, axes=(0, 1))) ** 2
+        psf = xp.abs(xp.fft.ifftn(pupil_field, axes=(-2, -1))) ** 2
 
         pupil_field = patterns.disk(self.data_shape[:2], radius=1.0, extent=pupil_extent)
         pupil_area = np.sum(pupil_field)  # TODO (efficiency): compute area directly from radius
@@ -451,7 +451,7 @@ class _PSF(Processor):
         # Only use the spatial dimensions for normalization and not the z dimension if it exists
         spatial_size = psf.shape[0] * psf.shape[1]
 
-        psf = xp.fft.ifftshift(psf, axes=(0, 1)) * (spatial_size / pupil_area)
+        psf = xp.fft.ifftshift(psf, axes=(-2, -1)) * (spatial_size / pupil_area)
 
         # assuming focal length etc... of objective are the same, the area of the back focal plane should scale quadratically with
         # the numerical aperture, so the PSF should be scaled by the square of the numerical aperture to account for this.
@@ -461,20 +461,20 @@ class _PSF(Processor):
 
         # ifft_shift shifts psf by 1 pixel when off centre, both when the array is odd and even
         # Compensate for this by rolling the kernel by -1 pixel in both x and y directions
-        psf = xp.roll(psf, (-1, -1), axis=(0, 1))
+        psf = xp.roll(psf, (-1, -1), axis=(-2, -1))
 
         psf = psf**self.nonlinearity  # added for higher order microscopy (e.g. two-photon)
 
-        # z is the last dimension and has no spatial extent
+        # z is the first dimension and has no spatial extent
         psf_extent = Quantity(
-            np.asarray(psf.shape[:2])
+            np.asarray(psf.shape[1:])
             * self.pupil_field.wavelength
             / (self._numerical_aperture * Quantity(pupil_extent))
         )
 
         if psf.ndim == 3 and np.ndim(psf_extent) != 0:
             psf_extent = Quantity(
-                (*psf_extent, 0 * psf_extent.unit)
+                (0 * psf_extent.unit, *psf_extent)
             )  # add a z dimension to the extent if the psf has a z dimension
 
         return set_extent(psf, psf_extent)
