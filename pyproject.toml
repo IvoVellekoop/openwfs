@@ -31,6 +31,7 @@ dependencies = [
     "scipy>=1.11.3",
     "annotated-types>=0.7.0",
     "torch>=2.14.0",
+    "array-api-compat>=1.16.0",
 ]
 
 [project.optional-dependencies]
