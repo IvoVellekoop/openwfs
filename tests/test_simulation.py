@@ -816,6 +816,8 @@ def test_psf_area_scaling_with_na():
 
 
 def test_vector_z_stage_matches_scalar_loop():
+    # NOTE: the margins on this test are very small, any deviation, even small, means the code is wrong somewhere, do not fix this by
+    # increasing the absolute and relative margins of the test, find the bug and fix it!!!
     shape = (1024 * 2,) * 2
     domain_extent = 600 * u.um
     pat = disk(shape, radius=0.1 * u.um, extent=domain_extent).astype(np.float32)
@@ -875,21 +877,35 @@ def test_vector_z_stage_matches_scalar_loop():
         np.testing.assert_allclose(
             pupil_field,
             pupil_field_z,
+            rtol=0,
+            atol=0,
         )
 
         np.testing.assert_allclose(
             propagated_field,
             propagated_field_z[index],
+            rtol=0,
+            atol=0,
         )
 
+        # compare extent of propagated field and propagated field z
+        assert np.all(get_extent(propagated_field) == get_extent(propagated_field_z)[1:])
+        assert np.all(get_extent(psf) == get_extent(psf_z)[1:])
+        
+        # NOTE: the margins on this test are very small (10^-15), any deviation, even small, means the code is wrong somewhere, do not fix this by
+        # increasing the absolute and relative margins of the test, find the bug and fix it!!!
         np.testing.assert_allclose(
             psf,
             psf_z[index],
+            rtol=0,
+            atol=0,
         )
 
         np.testing.assert_allclose(
             mic.read(),
             imgs_z[index],
+            rtol=0,
+            atol=0,
         )
 
 

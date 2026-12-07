@@ -390,7 +390,7 @@ class _Propagator(Processor):
             # add a z dimension to the pupil field if the phase has a z dimension
             if phase.ndim == 3:
                 pupil_field = pupil_field
-                pupil_extent = (*pupil_extent, 0)
+                pupil_extent = (0, *pupil_extent)
 
             pupil_field = pupil_field * np.exp(1j * phase)
 
@@ -441,15 +441,15 @@ class _PSF(Processor):
             get_extent(pupil_field) is not None
         ), "The pupil field must have an extent in normalized pupil coordinates."
         xp = array_namespace(pupil_field)
-        pupil_extent = get_extent(pupil_field)[:2]
+        pupil_extent = get_extent(pupil_field)[1:]
 
         psf = xp.abs(xp.fft.ifftn(pupil_field, axes=(-2, -1))) ** 2
 
-        pupil_field = patterns.disk(self.data_shape[:2], radius=1.0, extent=pupil_extent)
+        pupil_field = patterns.disk(self.data_shape[1:], radius=1.0, extent=pupil_extent)
         pupil_area = np.sum(pupil_field)  # TODO (efficiency): compute area directly from radius
 
         # Only use the spatial dimensions for normalization and not the z dimension if it exists
-        spatial_size = psf.shape[0] * psf.shape[1]
+        spatial_size = psf.shape[-2] * psf.shape[-1]
 
         psf = xp.fft.ifftshift(psf, axes=(-2, -1)) * (spatial_size / pupil_area)
 
