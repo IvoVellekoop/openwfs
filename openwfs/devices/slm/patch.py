@@ -286,7 +286,7 @@ class FrameBufferPatch(Patch):
         # Draw to the output buffer
         self._draw_to_target(self._output_buffer)
 
-        # Draw to the screen
+        # Set the target to "0" to draw to the screen
         self._draw_to_target(0)
 
 
