@@ -123,9 +123,9 @@ def test_propagation_vector_distance():
         numerical_aperture=0.8,
     )
 
-    individual_results = []
+    loop_results = np.zeros((len(distances), 100, 100))
 
-    for distance in distances:
+    for index, distance in enumerate(distances):
         result = propagation(
             shape=(100, 100),
             distance=distance,
@@ -133,12 +133,10 @@ def test_propagation_vector_distance():
             numerical_aperture=0.8,
         )
 
-        individual_results.append(result)
-
-    loop_result = np.stack(individual_results, axis=-1)
+        loop_results[index] = result
 
     assert vector_result.shape == (10, 100, 100)
-    np.testing.assert_allclose(vector_result, loop_result)
+    np.testing.assert_allclose(vector_result, loop_results)
 
 
 SHAPE = (512, 512)
