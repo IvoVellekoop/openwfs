@@ -7,6 +7,7 @@ import cv2
 import numpy as np
 from astropy.units import Quantity
 from scipy.signal import fftconvolve
+import torch
 
 from openwfs.utilities.utilities import set_extent, get_extent, unitless
 
@@ -425,8 +426,8 @@ class _PSF(Processor):
 
     def _fetch(
         self,
-        pupil_field: np.ndarray,
-    ) -> np.ndarray:
+        pupil_field: np.ndarray | torch.Tensor,
+    ) -> np.ndarray | torch.Tensor:
         """
         Calculates the point spread function (PSF) of the microscope by performing a Fourier transform of the pupil field.
 
@@ -434,7 +435,7 @@ class _PSF(Processor):
             pupil_field: The field in the back focal plane of the microscope objective, which includes the effects of aberrations, SLM phase pattern.
 
         Returns:
-            np.ndarray: The point spread function (PSF) of the microscope.
+            np.ndarray | torch.Tensor: The point spread function (PSF) of the microscope.
         """
         assert (
             get_extent(pupil_field) is not None
