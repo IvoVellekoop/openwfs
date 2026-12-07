@@ -137,7 +137,7 @@ def test_propagation_vector_distance():
 
     loop_result = np.stack(individual_results, axis=-1)
 
-    assert vector_result.shape == (100, 100, 10)
+    assert vector_result.shape == (10, 100, 100)
     np.testing.assert_allclose(vector_result, loop_result)
 
 

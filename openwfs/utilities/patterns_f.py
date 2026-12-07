@@ -5,6 +5,7 @@ from .utilities import ExtentType, unitless
 
 import numpy as np
 from astropy.units import Quantity
+import astropy.units as u
 
 # shape of a numpy array, or a single integer that is broadcast to a square shape
 ShapeType = Union[int, Sequence[int]]
@@ -92,7 +93,7 @@ def propagation(
     k_z = xp.where(
         propagating,
         xp.sqrt(safe_k_z_squared),
-        xp.zeros_like(k_z_squared),
+        xp.zeros_like(k_z_squared).value / u.m,
     )
 
     return unitless(k_z * distance[..., None, None])

@@ -879,17 +879,17 @@ def test_vector_z_stage_matches_scalar_loop():
 
         np.testing.assert_allclose(
             propagated_field,
-            propagated_field_z[..., index],
+            propagated_field_z[index],
         )
 
         np.testing.assert_allclose(
             psf,
-            psf_z[..., index],
+            psf_z[index],
         )
 
         np.testing.assert_allclose(
             mic.read(),
-            imgs_z[..., index],
+            imgs_z[index],
         )
 
 
