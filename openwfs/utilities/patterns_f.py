@@ -90,10 +90,12 @@ def propagation(
         xp.ones_like(k_z_squared),
     )
 
+    safe_k_z = xp.sqrt(safe_k_z_squared)
+
     k_z = xp.where(
         propagating,
-        xp.sqrt(safe_k_z_squared),
-        xp.zeros_like(k_z_squared).value / u.m,
+        safe_k_z,
+        xp.zeros_like(k_z_squared),
     )
 
     return unitless(k_z * distance[..., None, None])
