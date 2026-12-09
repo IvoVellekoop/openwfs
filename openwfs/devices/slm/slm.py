@@ -488,11 +488,19 @@ class SLM(Actuator, PhaseSLM):
                 for clone in self._clones:
                     with clone.slm._context:  # noqa
                         # Updates the slm clone window
-                        self._frame_buffer._draw_to_target(target_fbo=0, shape=clone.slm.shape)
-                        # Also update the output buffer of the clone SLM to be able to test that the slm clone works correctly on tests
-                        self._frame_buffer._draw_to_target(
-                            target_fbo=clone.slm._frame_buffer._output_buffer, shape=clone.slm.shape
-                        )
+                        # Copies the framebuffer from the original SLM to the clone SLM
+                        # First to the output buffer of the clone (used for testing purposes)
+                        self._frame_buffer._copy_framebuffer_to(
+                            self._frame_buffer._output_buffer,
+                            clone.slm._frame_buffer._output_buffer,
+                            self._frame_buffer.context.slm.shape,
+                            clone.slm.shape,
+                        )  # noqa
+
+                        # Then copies the _output_buffer of the clone to the screen of the clone. For this the target is set to 0 which is the code for the screen framebuffer
+                        self._frame_buffer._copy_framebuffer_to(
+                            clone.slm._frame_buffer._output_buffer, 0, clone.slm.shape, clone.slm.shape
+                        )  # noqa
 
                         glfw.swap_buffers(clone.slm._window)  # noqa
                 self._context.__enter__()  # re-enter context

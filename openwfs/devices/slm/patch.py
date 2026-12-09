@@ -267,27 +267,40 @@ class FrameBufferPatch(Patch):
             # but we want it at the top left (like in numpy). Removes empty dimension from the color channel
             return np.reshape(data[::-1, :], shape)
 
-    def _draw_to_target(self, target_fbo=0, shape=None):
-        """Draw the frame buffer to a specific target.
-
-        Args:
-            target_fbo: OpenGL framebuffer object ID. 0 means the screen (default).
-            shape: tuple of (height, width) of the target. If None, uses the SLM shape.
-        """
-        if shape is None:
-            shape = self.context.slm.shape
-
-        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, target_fbo)
-        GL.glViewport(0, 0, shape[1], shape[0])
-        super()._draw()  # Call parent's _draw method
-
     def _draw(self):
         """Draw to both the screen and the output buffer."""
-        # Draw to the output buffer
-        self._draw_to_target(self._output_buffer)
+        # Set the active framebuffer to be the output buffer
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, self._output_buffer)
+        shape = self.context.slm.shape
+        GL.glViewport(0, 0, shape[1], shape[0])
+        super()._draw()  # Call parent's _draw method to draw on the active framebuffer
 
-        # Set the target to "0" to draw to the screen
-        self._draw_to_target(0)
+        # Copy the contents of the output buffer to the target framebuffer (screen)
+        self._copy_framebuffer_to(self._output_buffer, 0, self.context.slm.shape, self.context.slm.shape)
+
+    @staticmethod
+    def _copy_framebuffer_to(source_fbo, target_fbo, shape_src, shape_dst):
+        """Copy the contents of one framebuffer to another.
+
+        Args:
+            source_fbo: OpenGL framebuffer object ID to copy from.
+            target_fbo: OpenGL framebuffer object ID to copy to.
+            shape: tuple of (height, width) of the framebuffers.
+        """
+        GL.glBindFramebuffer(GL.GL_READ_FRAMEBUFFER, source_fbo)
+        GL.glBindFramebuffer(GL.GL_DRAW_FRAMEBUFFER, target_fbo)
+        GL.glBlitFramebuffer(
+            0,
+            0,
+            shape_src[1],
+            shape_src[0],
+            0,
+            0,
+            shape_dst[1],
+            shape_dst[0],
+            GL.GL_COLOR_BUFFER_BIT,
+            GL.GL_NEAREST,
+        )
 
 
 class VertexArray:
