@@ -285,7 +285,8 @@ class FrameBufferPatch(Patch):
         Args:
             source_fbo: OpenGL framebuffer object ID to copy from.
             target_fbo: OpenGL framebuffer object ID to copy to.
-            shape: tuple of (height, width) of the framebuffers.
+            shape_src: tuple of (height, width) of the source framebuffers.
+            shape_dst: tuple of (height, width) of the destination framebuffers.
         """
         GL.glBlitNamedFramebuffer(
             source_fbo,
