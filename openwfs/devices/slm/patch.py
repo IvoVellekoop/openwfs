@@ -287,9 +287,9 @@ class FrameBufferPatch(Patch):
             target_fbo: OpenGL framebuffer object ID to copy to.
             shape: tuple of (height, width) of the framebuffers.
         """
-        GL.glBindFramebuffer(GL.GL_READ_FRAMEBUFFER, source_fbo)
-        GL.glBindFramebuffer(GL.GL_DRAW_FRAMEBUFFER, target_fbo)
-        GL.glBlitFramebuffer(
+        GL.glBlitNamedFramebuffer(
+            source_fbo,
+            target_fbo,
             0,
             0,
             shape_src[1],
