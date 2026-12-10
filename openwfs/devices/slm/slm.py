@@ -474,7 +474,6 @@ class SLM(Actuator, PhaseSLM):
                 patch._draw()  # noqa - ok to access 'friend class'
 
             # then draw the frame buffer to the screen
-            GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0)
             self._frame_buffer._draw()  # noqa - ok to access 'friend class'
 
             glfw.poll_events()  # process window messages
