@@ -255,6 +255,8 @@ class FrameBufferPatch(Patch):
 
         This reads from an off-screen buffer instead of the front buffer, which works
         on systems that don't allow reading from the screen.
+
+        The values are returned on the bit value send to the SLM
         """
         with self.context:
             shape = self.context.slm.shape
@@ -275,7 +277,7 @@ class FrameBufferPatch(Patch):
         GL.glViewport(0, 0, shape[1], shape[0])
         super()._draw()  # Call parent's _draw method to draw on the active framebuffer
 
-        # Copy the contents of the output buffer to the target framebuffer (screen)
+        # Copy the contents of the output buffer to the screen (buffr with id 0 as define in OpenGL)
         self._copy_framebuffer_to(self._output_buffer, 0, self.context.slm.shape, self.context.slm.shape)
 
     @staticmethod
