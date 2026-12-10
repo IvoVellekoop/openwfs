@@ -99,8 +99,8 @@ class ZaberXYStage(Actuator):
         device_number_x: int = 0,
         device_number_y: int | None = None,
         protocol: str = "ascii",
-        axis_number_x: int = 1,
-        axis_number_y: int = 2,
+        axis_number_x: int = None,
+        axis_number_y: int = None,
     ):
         # Initialize base class
         super().__init__(duration=np.inf * u.ms, latency=0 * u.ms)
@@ -180,7 +180,7 @@ class ZaberLinearStage(Actuator):
         stage.home()  # home the stage
     """
 
-    def __init__(self, port: str, device_number: int = 0, protocol: str = "ascii", axis_number: int = 1):
+    def __init__(self, port: str, device_number: int = 0, protocol: str = "ascii", axis_number: int = None):
         Actuator.__init__(self, duration=0 * u.ms, latency=0 * u.ms)
 
         # open a serial port connection and store the object to keep the connection alive
@@ -188,6 +188,10 @@ class ZaberLinearStage(Actuator):
 
         # store device number (for debugging only), and obtain an object for controlling the device
         self._device_number = device_number
+
+        if axis_number is not None and protocol == "binary":
+            raise ValueError("axis_number can only be specified for ASCII protocol.")
+
         try:
             device = self._serial_port.connection.detect_devices()[device_number]
             self._stage = device.get_axis(axis_number) if protocol == "ascii" else device
