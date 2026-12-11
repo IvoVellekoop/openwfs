@@ -374,6 +374,7 @@ class Stage(Actuator):
         self._position = 0.0 * u.um
         self._axis = axis
         self._step_size = step_size.to(u.um)
+        self.num_axis = 1  # number of axes for this stage, used in StageTransform
 
     @property
     def axis(self) -> str:

@@ -82,3 +82,4 @@ from .slm import SLM
 from .zaber_stage import ZaberXYStage, ZaberLinearStage
 from .kinesis import KCubeInertial, MotorizedFilterFlip
 from .meadowlark_hdmi import SLMBlinkHDMI
+from .stage_transform import StageTransform
