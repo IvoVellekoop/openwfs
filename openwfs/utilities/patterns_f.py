@@ -1,8 +1,11 @@
 from typing import Union, Sequence, Optional
+
+from array_api_compat import array_namespace
 from .utilities import ExtentType, unitless
 
 import numpy as np
 from astropy.units import Quantity
+import astropy.units as u
 
 # shape of a numpy array, or a single integer that is broadcast to a square shape
 ShapeType = Union[int, Sequence[int]]
@@ -73,12 +76,29 @@ def propagation(
         refractive_index (ScalarType): refractive index of the medium in which the light is propagating.
         numerical_aperture (ScalarType): numerical aperture of the lens. This is used to convert the pupil-conjugate coordinates x and y to physical units (i.e. to convert from normalised pupil coodinates to k-space coordinates). An x and y of 1 correspond to the edge of the pupil, convering the full numerical aperture of the lens (applied by the phase mask).
     """
-    k_0 = 2 * np.pi / wavelength
+    xp = array_namespace(x, y, distance, refractive_index)
+    k_0 = 2 * xp.pi / wavelength
     k_x = k_0 * numerical_aperture * x
     k_y = k_0 * numerical_aperture * y
-    k_z = np.sqrt(np.maximum((k_0 * refractive_index) ** 2 - k_x**2 - k_y**2, 0))
+    k_z_squared = (k_0 * refractive_index) ** 2 - k_x**2 - k_y**2
 
-    return unitless(np.multiply.outer(k_z, distance))
+    propagating = k_z_squared > 0
+
+    safe_k_z_squared = xp.where(
+        propagating,
+        k_z_squared,
+        xp.ones_like(k_z_squared),
+    )
+
+    safe_k_z = xp.sqrt(safe_k_z_squared)
+
+    k_z = xp.where(
+        propagating,
+        safe_k_z,
+        xp.zeros_like(safe_k_z),
+    )
+
+    return unitless(k_z * distance[..., None, None])
 
 
 def disk(

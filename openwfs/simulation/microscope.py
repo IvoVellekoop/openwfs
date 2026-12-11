@@ -1,11 +1,13 @@
 import warnings
 from typing import Optional, Union
 
+from array_api_compat import array_namespace
 import astropy.units as u
 import cv2
 import numpy as np
 from astropy.units import Quantity
 from scipy.signal import fftconvolve
+import torch
 
 from openwfs.utilities.utilities import set_extent, get_extent, unitless
 
@@ -387,8 +389,8 @@ class _Propagator(Processor):
 
             # add a z dimension to the pupil field if the phase has a z dimension
             if phase.ndim == 3:
-                pupil_field = pupil_field[:, :, None]
-                pupil_extent = (*pupil_extent, 0)
+                pupil_field = pupil_field
+                pupil_extent = (0, *pupil_extent)
 
             pupil_field = pupil_field * np.exp(1j * phase)
 
@@ -400,7 +402,7 @@ class _Propagator(Processor):
     @property
     def data_shape(self) -> tuple:
         if np.ndim(self.z_stage.position) > 0:
-            return (*self._data_shape, len(self.z_stage.position))
+            return (len(self.z_stage.position), *self._data_shape)
 
         return self._data_shape
 
@@ -424,8 +426,8 @@ class _PSF(Processor):
 
     def _fetch(
         self,
-        pupil_field: np.ndarray,
-    ) -> np.ndarray:
+        pupil_field: np.ndarray | torch.Tensor,
+    ) -> np.ndarray | torch.Tensor:
         """
         Calculates the point spread function (PSF) of the microscope by performing a Fourier transform of the pupil field.
 
@@ -433,23 +435,23 @@ class _PSF(Processor):
             pupil_field: The field in the back focal plane of the microscope objective, which includes the effects of aberrations, SLM phase pattern.
 
         Returns:
-            np.ndarray: The point spread function (PSF) of the microscope.
+            np.ndarray | torch.Tensor: The point spread function (PSF) of the microscope.
         """
         assert (
             get_extent(pupil_field) is not None
         ), "The pupil field must have an extent in normalized pupil coordinates."
+        xp = array_namespace(pupil_field)
+        pupil_extent = get_extent(pupil_field)[1:]
 
-        pupil_extent = get_extent(pupil_field)[:2]
+        psf = xp.abs(xp.fft.ifftn(pupil_field, axes=(-2, -1))) ** 2
 
-        psf = np.abs(np.fft.ifft2(pupil_field, axes=(0, 1))) ** 2
-
-        pupil_field = patterns.disk(self.data_shape[:2], radius=1.0, extent=pupil_extent)
+        pupil_field = patterns.disk(self.data_shape[-2:], radius=1.0, extent=pupil_extent)
         pupil_area = np.sum(pupil_field)  # TODO (efficiency): compute area directly from radius
 
         # Only use the spatial dimensions for normalization and not the z dimension if it exists
-        spatial_size = psf.shape[0] * psf.shape[1]
+        spatial_size = psf.shape[-2] * psf.shape[-1]
 
-        psf = np.fft.ifftshift(psf, axes=(0, 1)) * (spatial_size / pupil_area)
+        psf = xp.fft.ifftshift(psf, axes=(-2, -1)) * (spatial_size / pupil_area)
 
         # assuming focal length etc... of objective are the same, the area of the back focal plane should scale quadratically with
         # the numerical aperture, so the PSF should be scaled by the square of the numerical aperture to account for this.
@@ -459,20 +461,20 @@ class _PSF(Processor):
 
         # ifft_shift shifts psf by 1 pixel when off centre, both when the array is odd and even
         # Compensate for this by rolling the kernel by -1 pixel in both x and y directions
-        psf = np.roll(psf, -1, axis=(0, 1))
+        psf = xp.roll(psf, (-1, -1), axis=(-2, -1))
 
         psf = psf**self.nonlinearity  # added for higher order microscopy (e.g. two-photon)
 
-        # z is the last dimension and has no spatial extent
+        # z is the first dimension and has no spatial extent
         psf_extent = Quantity(
-            np.asarray(psf.shape[:2])
+            np.asarray(psf.shape[-2:])
             * self.pupil_field.wavelength
             / (self._numerical_aperture * Quantity(pupil_extent))
         )
 
         if psf.ndim == 3 and np.ndim(psf_extent) != 0:
             psf_extent = Quantity(
-                (*psf_extent, 0 * psf_extent.unit)
+                (0 * psf_extent.unit, *psf_extent)
             )  # add a z dimension to the extent if the psf has a z dimension
 
         return set_extent(psf, psf_extent)
