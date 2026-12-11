@@ -99,6 +99,8 @@ class ZaberXYStage(Actuator):
         device_number_x: int = 0,
         device_number_y: int | None = None,
         protocol: str = "ascii",
+        axis_number_x: int = None,
+        axis_number_y: int = None,
     ):
         # Initialize base class
         super().__init__(duration=np.inf * u.ms, latency=0 * u.ms)
@@ -110,11 +112,15 @@ class ZaberXYStage(Actuator):
         # If only one port is given and device_number_y is not specified, assume second device on same port and set device_number_y=1,
         # otherwise set device_number_y=0
         if device_number_y is None:
-            device_number_y = 1 if port_y == port_x else 0
+            device_number_y = device_number_x if port_y == port_x else 0
 
         # Create stage objects
-        self.stage_x = ZaberLinearStage(port_x, device_number=device_number_x, protocol=protocol)
-        self.stage_y = ZaberLinearStage(port_y, device_number=device_number_y, protocol=protocol)
+        self.stage_x = ZaberLinearStage(
+            port_x, device_number=device_number_x, protocol=protocol, axis_number=axis_number_x
+        )
+        self.stage_y = ZaberLinearStage(
+            port_y, device_number=device_number_y, protocol=protocol, axis_number=axis_number_y
+        )
 
     @property
     def x(self) -> Quantity[u.um]:
@@ -174,7 +180,7 @@ class ZaberLinearStage(Actuator):
         stage.home()  # home the stage
     """
 
-    def __init__(self, port: str, device_number: int = 0, protocol: str = "ascii"):
+    def __init__(self, port: str, device_number: int = 0, protocol: str = "ascii", axis_number: int = None):
         Actuator.__init__(self, duration=0 * u.ms, latency=0 * u.ms)
 
         # open a serial port connection and store the object to keep the connection alive
@@ -182,8 +188,13 @@ class ZaberLinearStage(Actuator):
 
         # store device number (for debugging only), and obtain an object for controlling the device
         self._device_number = device_number
+
+        if axis_number is not None and protocol == "binary":
+            raise ValueError("axis_number can only be specified for ASCII protocol.")
+
         try:
-            self._stage = self._serial_port.connection.detect_devices()[device_number]
+            device = self._serial_port.connection.detect_devices()[device_number]
+            self._stage = device.get_axis(axis_number) if protocol == "ascii" else device
         except IndexError:
             raise RuntimeError(
                 f"No Zaber device found on port {port} at position {device_number} using {protocol} protocol."
