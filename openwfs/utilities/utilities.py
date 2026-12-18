@@ -1,11 +1,13 @@
 from dataclasses import dataclass
 from typing import Union, Sequence, Optional
 
+from array_api_compat import array_namespace
 import cv2
 import numpy as np
 from astropy import units as u
 from astropy.units import Quantity
 from numpy.typing import ArrayLike
+import torch
 
 # A coordinate is a sequence of two floats with an optional unit attached
 CoordinateType = Union[Sequence[float], np.ndarray, Quantity]
@@ -46,8 +48,12 @@ def unitless(data: ArrayLike) -> np.ndarray:
     """
     if isinstance(data, Quantity):
         return data.to_value(u.dimensionless_unscaled)
-    else:
-        return np.array(data)
+    try:
+        xp = array_namespace(data)
+        return xp.asarray(data)
+    except TypeError:
+        # Python scalars and other non-array inputs.
+        return np.asarray(data)
 
 
 @dataclass
@@ -400,6 +406,14 @@ def set_pixel_size(data: ArrayLike, pixel_size: Optional[Quantity]) -> np.ndarra
     >>> pixel_size = 0.1 * u.m
     >>> modified_data = set_pixel_size(data, pixel_size)
     """
+
+    if isinstance(data, torch.Tensor):
+        if pixel_size is not None and pixel_size.size == 1:
+            pixel_size = pixel_size * np.ones(data.ndim)
+
+        data.pixel_size = pixel_size
+        return data
+
     data = np.array(data)
 
     if pixel_size is not None and pixel_size.size == 1:
@@ -432,6 +446,9 @@ def get_pixel_size(data: np.ndarray) -> Optional[Quantity]:
 
     TODO: return 1 if no pixel size is present
     """
+    if isinstance(data, torch.Tensor):
+        return getattr(data, "pixel_size", None)
+
     metadata = data.dtype.metadata
     if metadata is None:
         return None
