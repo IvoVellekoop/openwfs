@@ -121,6 +121,7 @@ class ZaberXYStage(Actuator):
         self.stage_y = ZaberLinearStage(
             port_y, device_number=device_number_y, protocol=protocol, axis_number=axis_number_y
         )
+        self.num_axis = 2
 
     @property
     def x(self) -> Quantity[u.um]:
@@ -188,10 +189,10 @@ class ZaberLinearStage(Actuator):
 
         # store device number (for debugging only), and obtain an object for controlling the device
         self._device_number = device_number
+        self.num_axis = 1
 
         if axis_number is not None and protocol == "binary":
             raise ValueError("axis_number can only be specified for ASCII protocol.")
-
         try:
             device = self._serial_port.connection.detect_devices()[device_number]
             self._stage = device.get_axis(axis_number) if protocol == "ascii" else device
@@ -249,4 +250,4 @@ class ZaberLinearStage(Actuator):
                     pass
                 serial_port = None  # closes the port
 
-        return all_devices
+        return all_device
