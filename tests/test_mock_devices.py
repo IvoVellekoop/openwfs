@@ -4,9 +4,8 @@ from astropy.units import Quantity
 import pytest
 
 from openwfs.processors import HDRCamera
-from openwfs.devices import StageTransform
+from openwfs.devices import MultiAxesStage
 from openwfs.simulation import StaticSource, SLM, Stage, Camera
-from tests.test_devices.test_kcube_inertial import stage
 
 
 def test_mock_slm():
@@ -54,7 +53,7 @@ def test_single_stage():
 @pytest.mark.parametrize("s", [1, -1, 0.5, -0.5])
 def test_multi_stage_transform(s):
     stage = Stage("x", 1 * u.um)
-    transform_stage = StageTransform([stage], np.eye(1) * s)
+    transform_stage = MultiAxesStage([stage], np.eye(1) * s)
     p = 10 * u.um
     transform_stage.position = p
     assert stage.position == s * p
@@ -64,7 +63,7 @@ def test_multi_stage_transform(s):
 def test_multi_stage_transform_2d():
     stage1 = Stage("x", 1 * u.um)
     stage2 = Stage("y", 1 * u.um)
-    transform_stage = StageTransform([stage1, stage2], transform=np.flip(np.eye(2), axis=0))
+    transform_stage = MultiAxesStage([stage1, stage2], transform=np.flip(np.eye(2), axis=0))
     p = [10, 20] * u.um
     transform_stage.position = p
     assert stage1.position == p[1]
@@ -75,9 +74,9 @@ def test_multi_stage_transform_2d():
 def test_multi_stage_transform_3d():
     stage1 = Stage("x", 1 * u.um)
     stage2 = Stage("y", 1 * u.um)
-    stage_2d = StageTransform([stage1, stage2], transform=np.flip(np.eye(2), axis=0))
+    stage_2d = MultiAxesStage([stage1, stage2], transform=np.flip(np.eye(2), axis=0))
     stage3 = Stage("z", 1 * u.um)
-    stage_3d = StageTransform([stage_2d, stage3], transform=np.flip(np.eye(3), axis=0))
+    stage_3d = MultiAxesStage([stage_2d, stage3], transform=np.flip(np.eye(3), axis=0))
     p = [10, 20, 30] * u.um
     stage_3d.position = p
     assert stage3.position == p[0]  # Flipped pos 0 and 2 by the trasnform of stage_3d

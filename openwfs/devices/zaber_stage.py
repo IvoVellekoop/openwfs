@@ -115,6 +115,7 @@ class ZaberXYStage(Actuator):
         # Create stage objects
         self.stage_x = ZaberLinearStage(port_x, device_number=device_number_x, protocol=protocol)
         self.stage_y = ZaberLinearStage(port_y, device_number=device_number_y, protocol=protocol)
+        self.num_axis = 2
 
     @property
     def x(self) -> Quantity[u.um]:
@@ -182,6 +183,7 @@ class ZaberLinearStage(Actuator):
 
         # store device number (for debugging only), and obtain an object for controlling the device
         self._device_number = device_number
+        self.num_axis = 1
         try:
             self._stage = self._serial_port.connection.detect_devices()[device_number]
         except IndexError:
@@ -238,4 +240,4 @@ class ZaberLinearStage(Actuator):
                     pass
                 serial_port = None  # closes the port
 
-        return all_devices
+        return all_device
