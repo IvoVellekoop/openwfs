@@ -389,7 +389,6 @@ class _Propagator(Processor):
 
             # add a z dimension to the pupil field if the phase has a z dimension
             if phase.ndim == 3:
-                pupil_field = pupil_field
                 pupil_extent = (0, *pupil_extent)
 
             pupil_field = pupil_field * np.exp(1j * phase)
