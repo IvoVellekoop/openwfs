@@ -474,7 +474,6 @@ class SLM(Actuator, PhaseSLM):
                 patch._draw()  # noqa - ok to access 'friend class'
 
             # then draw the frame buffer to the screen
-            GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0)
             self._frame_buffer._draw()  # noqa - ok to access 'friend class'
 
             glfw.poll_events()  # process window messages
@@ -486,9 +485,8 @@ class SLM(Actuator, PhaseSLM):
             if len(self._clones) > 0:
                 self._context.__exit__(None, None, None)  # release context before updating clones
                 for clone in self._clones:
-                    with clone.slm._context:  # noqa
-                        self._frame_buffer._draw()  # noqa - ok to access 'friend class'
-                        glfw.swap_buffers(clone.slm._window)  # noqa
+                    clone.update(self._frame_buffer)
+
                 self._context.__enter__()  # re-enter context
 
             # start 'moving' phase, then display the newly rendered image
@@ -676,7 +674,7 @@ class SLM(Actuator, PhaseSLM):
             When the variable is cleared or leaves the current scope, the SLM window is closed.
             See `slm_demo.py` for an example.
         """
-        clone = _Clone(slm=SLM(monitor_id=monitor_id, shape=shape, pos=pos))
+        clone = _Clone(slm=SLM(monitor_id=monitor_id, shape=shape, pos=pos, encoding=self.encoding))
         self._clones.add(clone)
         return clone
 
@@ -698,6 +696,32 @@ class _Clone:
 
     def __init__(self, slm: SLM):
         self.slm = slm
+
+    def update(self, main_slm_framebuffer):
+        """Updates the clone window to match the content of the original SLM window. For this, it copies the framebuffer of the main SLM window to the framebuffer of the clone window, and then swaps the buffers of the clone window.
+        Both the screen framebuffer and the output_framebuffer of the clone window are updated to match the main SLM window.
+
+        Args:
+            main_slm_framebuffer: The framebuffer of the main SLM window to copy from.
+
+        """
+        with self.slm._context:
+            # Updates the slm clone window
+            # Copies the output_buffer (which mimicks the screen) from the original SLM to the clone SLM
+            # First to the output buffer of the clone (used for testing purposes)
+            FrameBufferPatch._copy_framebuffer_to(
+                main_slm_framebuffer._output_buffer,
+                self.slm._frame_buffer._output_buffer,
+                main_slm_framebuffer.context.slm.shape,
+                self.slm.shape,
+            )  # noqa
+
+            # Then copies the _output_buffer of the clone to the screen of the clone. For this the target is set to 0 which is the code for the screen framebuffer in OpenGL
+            FrameBufferPatch._copy_framebuffer_to(
+                self.slm._frame_buffer._output_buffer, 0, self.slm.shape, self.slm.shape
+            )  # noqa
+
+            glfw.swap_buffers(self.slm._window)  # noqa
 
 
 class FrontBufferReader(Detector):

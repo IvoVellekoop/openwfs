@@ -483,3 +483,23 @@ def test_encoding_10b_rb():
 def test_error_unknown_encoding():
     with pytest.raises(ValueError):
         SLM(monitor_id=0, encoding="unknown", shape=(1024, 1), coordinate_system="full")
+
+
+@pytest.mark.parametrize("encoding", ["8b_r", "10b_rb"])
+def test_slm_clone(encoding):
+    # Test that the SLM clone works correctly
+    np.random.seed(42)
+    slm = SLM(monitor_id=0, shape=(100, 200), coordinate_system="full", hidden=True, encoding=encoding)
+    clone_shape = (50, 100)
+    clone = slm.clone(monitor_id=0, shape=clone_shape, pos=(10, 10))
+
+    pattern = np.random.rand(50, 100) * 2 * np.pi
+    slm.set_phases(pattern)
+
+    # Better to check the _frame_buffer.get_output_pixels because allow for this test to work with different encondings easily
+    pixels_on_clone = clone.slm._frame_buffer.get_output_pixels()
+    assert pixels_on_clone.shape == clone_shape
+
+    pixels_on_original = slm._frame_buffer.get_output_pixels()
+    # Checks every second pixel because the clone is half the size of the original SLM
+    assert_allclose(pixels_on_clone, pixels_on_original[::2, ::2])
