@@ -11,9 +11,8 @@ class MultiAxesStage(Actuator):
         Returns a MultiAxesStage which creates a multi-dimensional stage from a list of stages. A transformation matrix can be provided to map the position in the MultiAxesStage frame to the positions in the individual stages' frames.
 
         Args:
-            stages (list): A list of Stage objects that make up the multi-dimensional
-
-
+            stages: A list of Stage objects that make up the multi-dimensional
+            transform: A affine matrix that maps the frame of the MultiAxesStage to the frames of the individual stages. If None, an identity matrix is used.
         """
 
         if transform is None:
