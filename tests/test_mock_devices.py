@@ -86,9 +86,7 @@ def test_movement_time():
     a = 1 * u.mm / u.s**2
     t = LinearStage.movement_time(d, v, a)
 
-    # Time to accelerate to max speed and decelerate back to 0 is t = 2 * v / a
-    # Distance traveled during acceleration and deceleration is d_accel = v^2 / a
-    # If d < d_accel, then we never reach max speed, and the time is t = 2 * sqrt(d / a)
+    # If d is smaller than acceleration distance, then we never reach max speed, and the time is t = 2 * sqrt(d / a)
     assert u.isclose(t / 2, np.sqrt(d / a))
 
 
