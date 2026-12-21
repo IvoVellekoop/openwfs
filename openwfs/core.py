@@ -722,13 +722,21 @@ class Stage(Actuator, ABC):
         self._inv_transform = np.linalg.inv(self._transform)
 
     @abstractmethod
-    def _get_position(self) -> Quantity["length"]:
-        """Get the current position of the stage."""
+    def _get_position(self) -> Quantity:
+        """Get the current position of the stage. This is the functin that
+        all Stage subclasses much implement. The function should return
+        the position of the stage in the stage's own coordinate system.
+        Typically, this function uses the hardware API to query the current position of the stage and returns it as a Quantity with appropriate units.
+        """
         pass
 
     @abstractmethod
-    def _set_position(self, value: Quantity["length"]):
-        """Set the position of the stage."""
+    def _set_position(self, value: Quantity):
+        """Set the current position of the stage. This is the function that
+        all Stage subclasses much implement. The function should set
+        the position of the stage in the stage's own coordinate system.
+        Typically, this function uses the hardware API to set the position of the stage to the specified value, which is a Quantity with appropriate units.
+        """
         pass
 
     @abstractmethod
