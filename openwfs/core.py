@@ -12,7 +12,7 @@ import numpy as np
 from astropy.units import Quantity
 from numpy.typing import ArrayLike
 
-from openwfs.utilities.utilities import get_pixel_size, set_pixel_size
+from openwfs.utilities.utilities import get_pixel_size, set_pixel_size, unitless
 
 
 class Device(ABC):
@@ -671,3 +671,85 @@ class PhaseSLM(ABC):
                 before updating the displayed image.
         """
         ...
+
+
+class Stage(Actuator, ABC):
+
+    def __init__(
+        self, duration: Quantity["time"], latency: Quantity["time"], num_axis: int, transform: None | np.ndarray = None
+    ):
+        super().__init__(duration=duration, latency=latency)
+
+        self.num_axis = num_axis
+        self.transform = transform
+
+    @property
+    def position(self) -> Quantity["length"]:
+        positions = self._get_position().to_value(u.um)
+        positions_on_stages_frames = np.append(np.asarray(positions), 1)
+
+        positions = (self._inv_transform @ np.reshape(positions_on_stages_frames, (-1, 1))) * u.um
+        positions = positions[0:-1].reshape(-1)
+
+        if positions.size == 1:
+            return positions.item()
+        else:
+            return positions
+
+    @position.setter
+    def position(self, value: Quantity["length"]):
+        if value.size != self.num_axis:
+            raise ValueError(f"Position must have {self.num_axis} elements, got {value.size}")
+
+        values = np.reshape(np.append(value.to_value(u.um), 1), (-1, 1))
+
+        position_on_stages_frames = self._transform @ values
+
+        self._set_position(position_on_stages_frames[0:-1] * u.um)
+
+    @property
+    def transform(self) -> None | np.ndarray:
+        return self._transform
+
+    @transform.setter
+    def transform(self, t: None | np.ndarray):
+        if t is None:
+            t = np.eye(self.num_axis + 1)
+
+        if t.shape != (self.num_axis + 1, self.num_axis + 1):
+            raise ValueError(f"Transform must be a {self.num_axis + 1}x{self.num_axis + 1} matrix, got {t.shape}")
+        self._transform = t
+        self._inv_transform = np.linalg.inv(self._transform)
+
+    @abstractmethod
+    def _get_position(self) -> Quantity["length"]:
+        """Get the current position of the stage."""
+        pass
+
+    @abstractmethod
+    def _set_position(self, value: Quantity["length"]):
+        """Set the position of the stage."""
+        pass
+
+    @abstractmethod
+    def home(self):
+        """Home the stage."""
+        pass
+
+    @staticmethod
+    def movement_time(
+        distance: int, velocity: u.Quantity[1 / u.s], acceleration: u.Quantity[1 / u.s**2]
+    ) -> u.Quantity[u.s]:
+        """
+        Returns the time required to move a given distance with a given velocity and acceleration. This function assumes a trapezoidal velocity profile. The function calculates the time required to accelerate to the velocity, the time required to decelerate from the velocity, and the time required to move at constant velocity. If the distance is too short to reach the velocity, the function calculates the time required to accelerate and decelerate without reaching the velocity.
+
+        """
+        distance_acceleration = velocity**2 / (2 * acceleration)
+        ind_achieve_max_velocity = distance >= 2 * distance_acceleration
+        time = 2 * np.sqrt(distance / acceleration)
+        time[ind_achieve_max_velocity] = (
+            2 * velocity[ind_achieve_max_velocity] / acceleration[ind_achieve_max_velocity]
+            + (distance[ind_achieve_max_velocity] - 2 * distance_acceleration[ind_achieve_max_velocity])
+            / velocity[ind_achieve_max_velocity]
+        )
+        return time

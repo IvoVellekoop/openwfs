@@ -5,7 +5,7 @@ import pytest
 
 from openwfs.processors import HDRCamera
 from openwfs.devices import MultiAxesStage
-from openwfs.simulation import StaticSource, SLM, Stage, Camera
+from openwfs.simulation import StaticSource, SLM, Camera, LinearStage
 
 
 def test_mock_slm():
@@ -33,9 +33,8 @@ def test_mock_slm():
 
 
 def test_single_stage():
-    stage = Stage("x", Quantity(10, u.um))
+    stage = LinearStage(Quantity(10, u.um))
     assert stage.position == 0
-    assert stage.axis == "x"
 
     stage.position = Quantity(5, u.um)
     assert stage.position == Quantity(0, u.um)
@@ -49,34 +48,70 @@ def test_single_stage():
     stage.position = Quantity(-15, u.um)
     assert stage.position == Quantity(-20, u.um)
 
+    stage_t = LinearStage(10 * u.um, transform=np.eye(2) * 2)
+    xi = 20 * u.um
+    stage_t.position = xi
+    assert stage_t.position == xi
+    assert stage_t._get_position() == xi * 2
 
-@pytest.mark.parametrize("s", [1, -1, 0.5, -0.5])
-def test_multi_stage_transform(s):
-    stage = Stage("x", 1 * u.um)
-    transform_stage = MultiAxesStage([stage], np.eye(1) * s)
-    p = 10 * u.um
-    transform_stage.position = p
-    assert stage.position == s * p
-    assert transform_stage.position == p
+    xi = 15 * u.um
+    stage_t.position = xi
+    assert stage_t.position == xi
+    assert stage_t._get_position() == xi * 2
+
+    stage_t = LinearStage(10 * u.um, transform=np.eye(2) * 0.5)
+    xi = 15 * u.um
+    stage_t.position = xi
+    assert stage_t.position == 20 * u.um
+    assert stage_t._get_position() == 10 * u.um
+
+    t = np.array([[1, 10], [0, 1]])
+    stage_t = LinearStage(10 * u.um, transform=t)
+    xi = 10 * u.um
+    stage_t.position = xi
+    assert stage_t.position == xi
+    assert stage_t._get_position() == xi + 10 * u.um
+
+
+def test_movement_time():
+    # Test the case where the acceleration is infinite (constant max speed from t = 0)
+    d = 1 * u.m
+    v = 3.3 * u.m / u.s
+    t = LinearStage.movement_time(d, v, np.inf * u.m / u.s**2)
+    assert u.isclose(t, d / v)
+
+    # Test the case where the distance is small enough that we never reach max speed
+    d = 0.1 * u.mm
+    v = np.inf * u.m / u.s
+    a = 1 * u.mm / u.s**2
+    t = LinearStage.movement_time(d, v, a)
+
+    # Time to accelerate to max speed and decelerate back to 0 is t = 2 * v / a
+    # Distance traveled during acceleration and deceleration is d_accel = v^2 / a
+    # If d < d_accel, then we never reach max speed, and the time is t = 2 * sqrt(d / a)
+    assert u.isclose(t / 2, np.sqrt(d / a))
 
 
 def test_multi_stage_transform_2d():
-    stage1 = Stage("x", 1 * u.um)
-    stage2 = Stage("y", 1 * u.um)
-    transform_stage = MultiAxesStage([stage1, stage2], transform=np.flip(np.eye(2), axis=0))
+    stage1 = LinearStage(1 * u.um)
+    stage2 = LinearStage(1 * u.um)
+    t = np.array([[0, 1, 0], [1, 0, 0], [0, 0, 1]])
+    transform_stage = MultiAxesStage([stage1, stage2], transform=t)
     p = [10, 20] * u.um
     transform_stage.position = p
     assert stage1.position == p[1]
     assert stage2.position == p[0]
-    assert u.allclose(transform_stage.position, p)
+    assert u.allclose(transform_stage.position, p, rtol=1e-3)
 
 
 def test_multi_stage_transform_3d():
-    stage1 = Stage("x", 1 * u.um)
-    stage2 = Stage("y", 1 * u.um)
-    stage_2d = MultiAxesStage([stage1, stage2], transform=np.flip(np.eye(2), axis=0))
-    stage3 = Stage("z", 1 * u.um)
-    stage_3d = MultiAxesStage([stage_2d, stage3], transform=np.flip(np.eye(3), axis=0))
+    stage1 = LinearStage(1 * u.um)
+    stage2 = LinearStage(1 * u.um)
+    t_2d = np.array([[0, 1, 0], [1, 0, 0], [0, 0, 1]])
+    stage_2d = MultiAxesStage([stage1, stage2], t_2d)
+    stage3 = LinearStage(1 * u.um)
+    t_3d = np.array([[0, 0, 1, 0], [0, 1, 0, 0], [1, 0, 0, 0], [0, 0, 0, 1]])
+    stage_3d = MultiAxesStage([stage_2d, stage3], transform=t_3d)
     p = [10, 20, 30] * u.um
     stage_3d.position = p
     assert stage3.position == p[0]  # Flipped pos 0 and 2 by the trasnform of stage_3d

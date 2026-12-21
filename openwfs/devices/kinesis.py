@@ -1,4 +1,4 @@
-from ..core import Actuator
+from ..core import Stage
 import numpy as np
 import astropy.units as u
 import time
@@ -102,10 +102,10 @@ class KinesisHandler:
 global_kinesis_handler = None
 
 
-class KinesisActuator(Actuator):
+class KinesisActuator(Stage):
 
-    def __init__(self, duration, latency, kinesis_folder, serial_number, device_codes):
-        super().__init__(duration=duration, latency=latency)
+    def __init__(self, duration, latency, kinesis_folder, serial_number, device_codes, num_axis, transform):
+        super().__init__(duration=duration, latency=latency, num_axis=num_axis, transform=transform)
 
         required_dlls = [
             "Thorlabs.MotionControl.DeviceManagerCLI.dll",
@@ -228,6 +228,7 @@ class KCubeInertial(KinesisActuator):
         pair_channels: bool = False,
         timeout: u.Quantity = 20 * u.s,
         kinesis_folder: str = None,
+        transform: None | np.ndarray = None,
     ):
 
         required_dlls = [
@@ -257,6 +258,8 @@ class KCubeInertial(KinesisActuator):
             kinesis_folder=kinesis_folder,
             serial_number=serial_number,
             device_codes=[KCubeInertialMotor.DevicePrefix_KIM101, KCubeInertialMotor.DevicePrefix_KIM001],
+            num_axis=-1,  # Set a temporary value because the actual number of axes will be determined after connecting to the device
+            transform=transform,
         )
 
         self.device = KCubeInertialMotor.CreateKCubeInertialMotor(self.serial_number)
@@ -265,6 +268,8 @@ class KCubeInertial(KinesisActuator):
         self.connect()
 
         num_channel = 1 if self.device.IsSingleChannelDevice() else 4
+
+        self.num_axis = num_channel
 
         # Load any configuration settings needed by the controller/stage
         config = self.device.GetInertialMotorConfiguration(self.serial_number)
@@ -366,8 +371,7 @@ class KCubeInertial(KinesisActuator):
         self._acceleration = np.array(acc) * (1 / u.s**2)
         return self._velocity, self._acceleration
 
-    @property
-    def position(self) -> np.ndarray:
+    def _get_position(self) -> np.ndarray:
         self.throw_error_if_moving()
         out = np.zeros(self.channels_array.size, dtype=np.int32)
         for i, ch_i in enumerate(self.channels_array):
@@ -375,8 +379,7 @@ class KCubeInertial(KinesisActuator):
 
         return out
 
-    @position.setter
-    def position(self, arr: np.ndarray):
+    def _set_position(self, arr: np.ndarray):
         """
             Moves the device to the specified absolute positions in steps.
 
@@ -391,24 +394,6 @@ class KCubeInertial(KinesisActuator):
         self.throw_error_if_moving()
         self._future = self._worker.submit(self._move_to, arr, self.position, self.pair_channels, True)
         super()._start()
-
-    @staticmethod
-    def movement_time(
-        distance: int, velocity: u.Quantity[1 / u.s], acceleration: u.Quantity[1 / u.s**2]
-    ) -> u.Quantity[u.s]:
-        """
-        Returns the time required to move a given distance with a given velocity and acceleration. This function assumes a trapezoidal velocity profile, which is the default for Kinesis. The function calculates the time required to accelerate to the velocity, the time required to decelerate from the velocity, and the time required to move at constant velocity. If the distance is too short to reach the velocity, the function calculates the time required to accelerate and decelerate without reaching the velocity.
-
-        """
-        distance_acceleration = velocity**2 / (2 * acceleration)
-        ind_achieve_max_velocity = distance >= 2 * distance_acceleration
-        time = 2 * np.sqrt(distance / acceleration)
-        time[ind_achieve_max_velocity] = (
-            2 * velocity[ind_achieve_max_velocity] / acceleration[ind_achieve_max_velocity]
-            + (distance[ind_achieve_max_velocity] - 2 * distance_acceleration[ind_achieve_max_velocity])
-            / velocity[ind_achieve_max_velocity]
-        )
-        return time
 
     def _move_to(self, arr, current_position, pair_channels, is_move_to):
         """
@@ -491,7 +476,13 @@ class MotorizedFilterFlip(KinesisActuator):
             defaults to C:\\Program Files\\Thorlabs\\Kinesis.
     """
 
-    def __init__(self, serial_number: str = None, timeout: u.Quantity = 20 * u.s, kinesis_folder: str = None):
+    def __init__(
+        self,
+        serial_number: str = None,
+        timeout: u.Quantity = 20 * u.s,
+        kinesis_folder: str = None,
+        transform: None | np.ndarray = None,
+    ):
 
         required_dlls = [
             "Thorlabs.MotionControl.GenericMotorCLI.dll",
@@ -518,6 +509,8 @@ class MotorizedFilterFlip(KinesisActuator):
             kinesis_folder=kinesis_folder,
             serial_number=serial_number,
             device_codes=[FilterFlipper.DevicePrefix],
+            num_axis=1,
+            transform=transform,
         )
 
         # create new device
@@ -543,17 +536,15 @@ class MotorizedFilterFlip(KinesisActuator):
         super()._start()
         self._future = self._worker.submit(self.device.Home, int(self.timeout.to(u.ms).value))
 
-    @property
-    def position(self) -> bool:
+    def _get_position(self) -> bool:
         self.throw_error_if_moving()
         kine_pos = self.device.Position
         if kine_pos == 2:
-            return True
+            return 1
         else:
-            return False
+            return 0
 
-    @position.setter
-    def position(self, pos: bool):
+    def _set_position(self, pos: bool):
         """
             Moves the device to the specified absolute position.
 
@@ -562,10 +553,13 @@ class MotorizedFilterFlip(KinesisActuator):
         """
         self.throw_error_if_moving()
         super()._start()
-        if pos:
+        if np.isclose(pos, 1):
             pos_int = 2
-        else:
+        elif np.isclose(pos, 0):
             pos_int = 1
+        else:
+            raise ValueError(f"Position must be 0 or 1, got {pos}")
+
         self._future = self._worker.submit(self._move_to, pos_int)
 
     def busy(self):

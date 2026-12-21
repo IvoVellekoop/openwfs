@@ -710,7 +710,7 @@ def test_mock_microscope_xy_stage():
     )
     # roll image to t right by 5/0.1 [pixels] = 50 pixels, which is 5 um
     img_rolled = np.roll(mic.read(), 50, axis=1)
-    mic.xy_stage.x = 5 * u.um
+    mic.xy_stage.position = np.array([0, 5]) * u.um
     # assert images are equal on the part from 51 to end, because the first 50 pixels are rolled in the second image
     assert np.allclose(img_rolled[:, 51:-15], mic.read()[:, 51:-15], rtol=1e-2, atol=1e-2)
 
@@ -853,7 +853,7 @@ def test_vector_z_stage_matches_scalar_loop():
     distances = np.linspace(-50, 20, 5) * u.um
 
     # Compute all z positions at once
-    micz.z_stage.position = distances
+    micz.z_stage.position = distances[None, None, :]
 
     pupil_field_z = micz.pupil_field.read()
     propagated_field_z = micz.propagated_pupil_field.read()

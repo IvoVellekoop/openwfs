@@ -9,9 +9,10 @@ from scipy.signal import fftconvolve
 
 from openwfs.utilities.utilities import set_extent, get_extent, unitless
 
-from ..core import Processor, Detector
+from ..core import Processor, Detector, Stage
 from ..plot_utilities import imshow  # noqa - for debugging
-from ..simulation.mockdevices import XYStage, LinearStage, StaticSource
+from ..simulation.mockdevices import LinearStage, StaticSource
+from ..devices.multi_axes_stage import MultiAxesStage
 from ..utilities import project, place, Transform, get_pixel_size, patterns, get_extent
 from ..utilities.patterns import propagation
 
@@ -44,7 +45,7 @@ class Microscope(Processor):
         numerical_aperture: float = 1.0,
         wavelength: Quantity[u.nm],
         nonlinearity: int = 1,
-        xy_stage: XYStage | None = None,
+        xy_stage: Stage | None = None,
         z_stage: LinearStage | None = None,
         immersion_refractive_index: float = 1.0,
         incident_field: Detector | None = None,
@@ -116,8 +117,8 @@ class Microscope(Processor):
                     "If the incident field has physical units (mm), an incident transform must be provided to convert the incident field to normalized pupil coordinates."
                 )
 
-        self.xy_stage = xy_stage or XYStage()
-        self.z_stage = z_stage or LinearStage()
+        self.xy_stage = xy_stage or MultiAxesStage([LinearStage(step_size=0.1 * u.um) for i in range(2)])
+        self.z_stage = z_stage or LinearStage(step_size=0.1 * u.um)
         output_shape = data_shape if data_shape is not None else source.data_shape
         self._source = source
 
@@ -181,7 +182,7 @@ class Microscope(Processor):
         Returns:
             np.ndarray: The resulting image as it would appear on a camera sensor.
         """
-        shift = Quantity((self.xy_stage.y, self.xy_stage.x))
+        shift = self.xy_stage.position
         source = place(self.data_shape[:2], self.pixel_size, source, shift)
 
         if psf.ndim == 3:
