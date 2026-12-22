@@ -13,7 +13,7 @@ from openwfs.utilities.utilities import set_extent, get_extent, unitless
 from ..core import Processor, Detector
 from ..simulation.mockdevices import XYStage, LinearStage
 from ..utilities import project, place, Transform, patterns, get_extent, coordinate_range
-from ..utilities.patterns_f import propagation
+from ..utilities.patterns import propagation
 
 
 class Microscope(Processor):
@@ -376,18 +376,16 @@ class _Propagator(Processor):
 
         # Add defocus from z-stage
         if self.z_stage is not None:
-            ry, rx = coordinate_range(self._data_shape, extent=pupil_extent)
-
             phase = propagation(
-                rx[np.newaxis, :, :],
-                ry[np.newaxis, :, :],
-                distance=np.atleast_1d(self.z_stage.position)[:, np.newaxis, np.newaxis],
+                shape=self._data_shape,
+                distance=np.atleast_1d(self.z_stage.position)[:, None, None],
                 wavelength=self.wavelength,
                 refractive_index=self.immersion_refractive_index,
                 numerical_aperture=self.numerical_aperture,
+                extent=pupil_extent,
             )
 
-            pupil_field = pupil_field[np.newaxis, :, :] * np.exp(1j * phase)
+            pupil_field = pupil_field[None, :, :] * np.exp(1j * phase)
 
             # add a z dimension to the pupil field if the phase has a z dimension
             if self.z_stage.position.ndim == 0:
