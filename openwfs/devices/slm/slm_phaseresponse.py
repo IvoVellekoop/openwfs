@@ -39,7 +39,14 @@ class SLMPhaseResponse(SLM):
             "bounds_error": bounds_error,
             "solver": solver,
         }
-        self.create_processor()
+
+        self._mod_processor = ModProcessor(super().phases, 2 * np.pi)
+
+        lookup_table_to_screen = self._angle_to_bit_lut()
+        self._bit_on_slm = LookupTableProcessor(self._mod_processor, lookup_table_to_screen, method="nearest")
+
+        # Applies mapping from grey value to phase value
+        self._lut_processor = LookupTableProcessor(self._bit_on_slm, self._phase_response, **(self.itp_args))
 
     @property
     def phases(self) -> LookupTableProcessor:
@@ -59,18 +66,6 @@ class SLMPhaseResponse(SLM):
     def phase_response(self, value: Tuple) -> None:
         self._phase_response = value
         self._update_variables_processors()
-
-    def create_processor(self) -> None:
-        """
-        Creates the processor that applies the phase response to the default phases.
-        """
-        self._mod_processor = ModProcessor(super().phases, 2 * np.pi)
-
-        lookup_table_to_screen = self._angle_to_bit_lut()
-        self._bit_on_slm = LookupTableProcessor(self._mod_processor, lookup_table_to_screen, method="nearest")
-
-        # Applies mapping from grey value to phase value
-        self._lut_processor = LookupTableProcessor(self._bit_on_slm, self._phase_response, **(self.itp_args))
 
     def _angle_to_bit_lut(self):
         """
