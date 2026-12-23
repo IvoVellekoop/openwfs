@@ -30,6 +30,7 @@ dependencies = [
     "matplotlib>=3.7.3",
     "scipy>=1.11.3",
     "annotated-types>=0.7.0",
+    "array-api-compat>=1.16.0",
 ]
 
 [project.optional-dependencies]
@@ -39,6 +40,8 @@ genicam = ["harvesters>=1.4.2; python_version < '3.12'"]
 opengl = ["PyOpenGL>=3.1.7", "glfw>=2.5.9"]
 zaber = ["zaber-motion>=4.0.0", "pyserial>=3.5"]
 thorlabs = ["pythonnet>=3.0.1"]
+torch = ["torch>=2.14.0"]
+
 all = [
     "nidaqmx>=1.0.1",
     "harvesters>=1.4.2; python_version < '3.12'",

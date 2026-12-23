@@ -5,6 +5,7 @@ import glfw
 import numpy as np
 import pytest
 import skimage
+import torch
 
 from openwfs.algorithms import StepwiseSequential
 from openwfs.processors import SingleRoi
@@ -815,6 +816,8 @@ def test_psf_area_scaling_with_na():
 
 
 def test_vector_z_stage_matches_scalar_loop():
+    # NOTE: the margins on this test are very small, any deviation, even small, means the code is wrong somewhere, do not fix this by
+    # increasing the absolute and relative margins of the test, find the bug and fix it!!!
     shape = (1024 * 2,) * 2
     domain_extent = 600 * u.um
     pat = disk(shape, radius=0.1 * u.um, extent=domain_extent).astype(np.float32)
@@ -860,8 +863,8 @@ def test_vector_z_stage_matches_scalar_loop():
     psf_z = micz.psf.read()
     imgs_z = micz.read()
 
-    assert propagated_field_z.shape[-1] == len(distances)
-    assert psf_z.shape[-1] == len(distances)
+    assert propagated_field_z.shape[0] == len(distances)
+    assert psf_z.shape[0] == len(distances)
 
     # Compare each z-slice with the scalar microscope
     for index, distance in enumerate(distances):
@@ -874,21 +877,35 @@ def test_vector_z_stage_matches_scalar_loop():
         np.testing.assert_allclose(
             pupil_field,
             pupil_field_z,
+            rtol=0,
+            atol=0,
         )
 
         np.testing.assert_allclose(
             propagated_field,
-            propagated_field_z[..., index],
+            propagated_field_z[index],
+            rtol=0,
+            atol=0,
         )
 
+        # compare extent of propagated field and propagated field z
+        assert np.all(get_extent(propagated_field) == get_extent(propagated_field_z)[1:])
+        assert np.all(get_extent(psf) == get_extent(psf_z)[1:])
+
+        # NOTE: the margins on this test are very small (10^-15), any deviation, even small, means the code is wrong somewhere, do not fix this by
+        # increasing the absolute and relative margins of the test, find the bug and fix it!!!
         np.testing.assert_allclose(
             psf,
-            psf_z[..., index],
+            psf_z[index],
+            rtol=0,
+            atol=0,
         )
 
         np.testing.assert_allclose(
             mic.read(),
-            imgs_z[..., index],
+            imgs_z[index],
+            rtol=0,
+            atol=0,
         )
 
 
@@ -968,3 +985,46 @@ def test_microscope_theoretical_psf():
                 psf_theory = airy_psf(psf_sim.shape, get_extent(psf_sim), w, na)
 
                 assert_allclose(psf_theory, psf_sim, rtol=1e-2, atol=1e-2)
+
+
+def test_psf_torch_matches_numpy():
+    grid_size = 128
+    extent = 20
+    wavelength = 1000 * u.nm
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    # NumPy version
+    pupil_np = disk(
+        shape=(grid_size, grid_size),
+        radius=1,
+        extent=extent,
+    )
+    pupil_np = set_extent(pupil_np, extent)
+
+    source_np = StaticSource(data=pupil_np)
+    source_np.wavelength = wavelength
+
+    psf_np = _PSF(pupil_field=source_np).read()
+
+    # Torch version
+    pupil_torch = torch.as_tensor(
+        np.asarray(pupil_np),
+        dtype=torch.complex128,
+        device=device,
+    )
+    pupil_torch = set_extent(pupil_torch, extent)
+
+    source_torch = StaticSource(data=pupil_torch)
+    source_torch.wavelength = wavelength
+
+    psf_torch = _PSF(pupil_field=source_torch).read()
+    psf_torch = psf_torch.detach().cpu().numpy()
+
+    np.testing.assert_allclose(
+        psf_torch,
+        psf_np,
+        rtol=1e-10,
+        atol=1e-12,
+    )
+
+    assert np.argmax(psf_torch) == np.argmax(psf_np)
