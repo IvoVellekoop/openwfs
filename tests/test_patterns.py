@@ -118,7 +118,7 @@ def test_propagation_vector_distance():
 
     vector_result = propagation(
         shape=(100, 100),
-        distance=distances,
+        distance=distances[:, None, None],
         wavelength=532 * u.nm,
         numerical_aperture=0.8,
     )
