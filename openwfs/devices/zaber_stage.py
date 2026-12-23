@@ -8,7 +8,7 @@ from astropy.units import Quantity
 from serial.tools import list_ports
 from zaber_motion import Units, ascii, binary
 
-from ..core import Actuator
+from ..core import Stage
 
 
 class _SerialPortConnection:
@@ -70,96 +70,7 @@ class _SerialPortConnection:
             return connection
 
 
-class ZaberXYStage(Actuator):
-    """
-    Wrapper for a pair of Zaber linear stages connected via serial ports, controlling X and Y axes.
-
-    todo: if we add more stages, it makes sense to make a general XYStage class that combines two linear stages into one.
-    todo: Currently both axis move after each other, need to implement parallel movement.
-
-    Args:
-        port_x: COM port string for X axis, e.g. "COM3"
-        port_y: COM port string for Y axis, e.g. "COM4". If None, uses port_x.
-        device_number_x: index of the device on the X axis port (0-based)
-        device_number_y: index of the device on the Y axis port (0-based). If None and port_y==port_x, assumes second device (1), else 0.
-        protocol: "ascii" or "binary"
-
-    Example:
-        stage = ZaberXYStage(port_x="COM3", port_y="COM4", device_number_x=0, device_number_y=0, protocol="ascii")
-        stage.home()  # home both axes
-        stage.x = 5000 * u.um  # move X to 5000 micrometers
-        stage.y = 2 * u.mm  # move Y to 2 millimeters
-        print(stage.x, stage.y)  # get current positions
-    """
-
-    def __init__(
-        self,
-        port_x: str,
-        port_y: str | None = None,
-        device_number_x: int = 0,
-        device_number_y: int | None = None,
-        protocol: str = "ascii",
-        axis_number_x: int = None,
-        axis_number_y: int = None,
-    ):
-        # Initialize base class
-        super().__init__(duration=np.inf * u.ms, latency=0 * u.ms)
-
-        # If only one port is given, use it for both axes
-        if port_y is None:
-            port_y = port_x
-
-        # If only one port is given and device_number_y is not specified, assume second device on same port and set device_number_y=1,
-        # otherwise set device_number_y=0
-        if device_number_y is None:
-            device_number_y = device_number_x if port_y == port_x else 0
-
-        # Create stage objects
-        self.stage_x = ZaberLinearStage(
-            port_x, device_number=device_number_x, protocol=protocol, axis_number=axis_number_x
-        )
-        self.stage_y = ZaberLinearStage(
-            port_y, device_number=device_number_y, protocol=protocol, axis_number=axis_number_y
-        )
-
-    @property
-    def x(self) -> Quantity[u.um]:
-        return self.stage_x.position
-
-    @x.setter
-    def x(self, value: Quantity[u.um]):
-        self.stage_x.position = value
-
-    @property
-    def y(self) -> Quantity[u.um]:
-        return self.stage_y.position
-
-    @y.setter
-    def y(self, value: Quantity[u.um]):
-        self.stage_y.position = value
-
-    def home(self):
-        self.stage_x.home()
-        self.stage_y.home()
-
-    def x_home(self):
-        self.stage_x.home()
-
-    def y_home(self):
-        self.stage_y.home()
-
-    @staticmethod
-    def list_all_devices():
-        """
-        List all COM ports and devices connected to them using both ASCII and Binary protocols.
-        Works even if some ports are already open by objects.
-
-        Returns: dict { "COMx": [{"protocol": "ascii"|"binary", "devices": [...] }], ... }
-        """
-        return ZaberLinearStage.list_all_devices()
-
-
-class ZaberLinearStage(Actuator):
+class ZaberLinearStage(Stage):
     """
     Wrapper for a single Zaber linear stage connected via serial port.
 
@@ -180,8 +91,23 @@ class ZaberLinearStage(Actuator):
         stage.home()  # home the stage
     """
 
-    def __init__(self, port: str, device_number: int = 0, protocol: str = "ascii", axis_number: int = None):
-        Actuator.__init__(self, duration=0 * u.ms, latency=0 * u.ms)
+    def __init__(
+        self,
+        port: str,
+        device_number: int = 0,
+        protocol: str = "ascii",
+        axis_number: int = None,
+        transform: None | np.ndarray = None,
+        backslash_distance: Quantity | None = None,
+    ):
+        super().__init__(
+            self,
+            duration=0 * u.ms,
+            latency=0 * u.ms,
+            num_axis=1,
+            transform=transform,
+            backslash_distance=backslash_distance,
+        )
 
         # open a serial port connection and store the object to keep the connection alive
         self._serial_port = _SerialPortConnection.open(port, protocol)
@@ -191,7 +117,6 @@ class ZaberLinearStage(Actuator):
 
         if axis_number is not None and protocol == "binary":
             raise ValueError("axis_number can only be specified for ASCII protocol.")
-
         try:
             device = self._serial_port.connection.detect_devices()[device_number]
             self._stage = device.get_axis(axis_number) if protocol == "ascii" else device
@@ -200,12 +125,10 @@ class ZaberLinearStage(Actuator):
                 f"No Zaber device found on port {port} at position {device_number} using {protocol} protocol."
             )
 
-    @property
-    def position(self) -> Quantity[u.um]:
+    def _get_position(self) -> Quantity[u.um]:
         return self._stage.get_position(unit=Units.LENGTH_MICROMETRES) * u.um
 
-    @position.setter
-    def position(self, value: Quantity[u.um]):
+    def _set_position(self, value: Quantity[u.um]):
         super()._start()  # wait for all previous commands to finish
         # Note: at the moment setting the stage position blocks until the stage has
         # moved completely. This should be changed so that 'busy' checks

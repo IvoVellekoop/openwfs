@@ -5,7 +5,7 @@ import astropy.units as u
 import numpy as np
 from astropy.units import Quantity
 
-from ..core import Detector, Processor, Actuator
+from ..core import Detector, Processor, Actuator, Stage
 from ..processors import CropProcessor
 from ..utilities import ExtentType, get_pixel_size, set_pixel_size, unitless
 
@@ -359,125 +359,39 @@ class Camera(ADCProcessor):
         self._scale = self._exposure / self._base_exposure
 
 
-class Stage(Actuator):
+class LinearStage(Stage):
     """
     Mimics a single-axis stage actuator.
     """
 
-    def __init__(self, axis: str, step_size: Quantity[u.um]):
+    def __init__(
+        self,
+        step_size: Quantity["length"],
+        transform: None | np.ndarray = None,
+        backslash_distance: Quantity | None = None,
+    ):
         """
         Args:
-            axis (str): The axis of the stage. Suggested usage is single characters (i.e. 'x', 'y', 'z').
             step_size (Quantity[u.um]): The step size of the stage along `axis` (in micrometers).
         """
-        super().__init__(duration=0 * u.ms, latency=0 * u.ms)
+        super().__init__(
+            duration=0 * u.ms, latency=0 * u.ms, num_axis=1, transform=transform, backslash_distance=backslash_distance
+        )
         self._position = 0.0 * u.um
-        self._axis = axis
         self._step_size = step_size.to(u.um)
+        self.num_axis = 1  # number of axes for this stage, used in MultiAxesStage
+        self.step_size = step_size
 
-    @property
-    def axis(self) -> str:
-        return self._axis
+    def _set_position(self, value: Quantity["length"]):
+        rounded_value = self._round_to_step_size(value)
+        self._position = rounded_value.to(u.um)
 
-    @property
-    def step_size(self) -> Quantity[u.um]:
-        return self._step_size
+    def _round_to_step_size(self, value: Quantity["length"]):
+        """Round a value to the nearest multiple of the step size."""
+        return self.step_size * np.round(unitless(value / self.step_size))
 
-    @property
-    def position(self) -> Quantity[u.um]:
+    def _get_position(self) -> Quantity["length"]:
         return self._position
-
-    @position.setter
-    def position(self, value: Quantity[u.um]):
-        self._position = self.step_size * np.round(value.to(u.um) / self.step_size)
-
-    def home(self):
-        self._position = 0.0 * u.um
-
-
-class XYStage(Actuator):
-    """
-    Mimics an XY stage actuator
-    """
-
-    def __init__(self, step_size_x: Quantity[u.um] = 0.1 * u.um, step_size_y: Quantity[u.um] = 0.1 * u.um):
-        """
-
-        Args:
-            step_size_x (Quantity[u.um]): The step size in the x-direction.
-            step_size_y (Quantity[u.um]): The step size in the y-direction.
-        """
-        super().__init__(duration=0 * u.ms, latency=0 * u.ms)
-        self._step_size_x = step_size_x.to(u.um)
-        self._step_size_y = step_size_y.to(u.um)
-        self._y = 0.0 * u.um
-        self._x = 0.0 * u.um
-
-    @property
-    def step_size_x(self) -> Quantity[u.um]:
-        return self._step_size_x
-
-    @property
-    def step_size_y(self) -> Quantity[u.um]:
-        return self._step_size_y
-
-    @property
-    def x(self) -> Quantity[u.um]:
-        return self._x
-
-    @x.setter
-    def x(self, value: Quantity[u.um]):
-        self._x = self.step_size_x * np.round(value.to(u.um) / self.step_size_x)
-
-    @property
-    def y(self) -> Quantity[u.um]:
-        return self._y
-
-    @y.setter
-    def y(self, value: Quantity[u.um]):
-        self._y = self.step_size_y * np.round(value.to(u.um) / self.step_size_y)
-
-    @property
-    def xy(self) -> tuple[Quantity, Quantity]:
-        # get current xy stage position
-        return self._x, self._y
-
-    @xy.setter
-    def xy(self, value: tuple[Quantity, Quantity]):
-        self._x = self.step_size_x * np.round(value[0].to(u.um) / self.step_size_x)
-        self._y = self.step_size_y * np.round(value[1].to(u.um) / self.step_size_y)
-
-    def home(self):
-        self._x = 0.0 * u.um
-        self._y = 0.0 * u.um
-
-
-class LinearStage(Actuator):
-    """
-    Mimics a linear translation stage
-    """
-
-    def __init__(self, step_size: Quantity[u.um] = 0.1 * u.um):
-        """
-
-        Args:
-            step_size (Quantity[u.um]): The step size of the stage.
-        """
-        super().__init__(duration=0 * u.ms, latency=0 * u.ms)
-        self._step_size = step_size.to(u.um)
-        self._position = 0.0 * u.um
-
-    @property
-    def step_size(self) -> Quantity[u.um]:
-        return self._step_size
-
-    @property
-    def position(self) -> Quantity[u.um]:
-        return self._position
-
-    @position.setter
-    def position(self, value: Quantity[u.um]):
-        self._position = self._step_size * np.round(unitless(value / self._step_size))
 
     def home(self):
         self._position = 0.0 * u.um

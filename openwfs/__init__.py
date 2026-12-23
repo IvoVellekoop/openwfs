@@ -4,7 +4,7 @@ from . import devices
 from . import processors
 from . import simulation
 from . import utilities
-from .core import Detector, Device, Actuator, Processor, PhaseSLM
+from .core import Detector, Device, Actuator, Processor, PhaseSLM, Stage
 
 
 def _get_git_revision():

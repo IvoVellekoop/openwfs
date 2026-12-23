@@ -12,7 +12,7 @@ import numpy as np
 from astropy.units import Quantity
 from numpy.typing import ArrayLike
 
-from openwfs.utilities.utilities import get_pixel_size, set_pixel_size
+from .utilities.utilities import get_pixel_size, set_pixel_size, Transform
 
 
 class Device(ABC):
@@ -671,3 +671,122 @@ class PhaseSLM(ABC):
                 before updating the displayed image.
         """
         ...
+
+
+class Stage(Actuator, ABC):
+
+    def __init__(
+        self,
+        duration: Quantity["time"],
+        latency: Quantity["time"],
+        num_axis: int,
+        transform: None | Transform = None,
+        backslash_distance: Quantity | None = None,
+    ):
+        super().__init__(duration=duration, latency=latency)
+
+        self.num_axis = num_axis
+        self.transform = transform
+        self.backslash_distance = backslash_distance
+
+    @property
+    def position(self) -> Quantity["length"]:
+        positions_on_stages_frames = np.atleast_1d(self._get_position())
+        is_broadcast = positions_on_stages_frames.ndim > 1
+        if positions_on_stages_frames.ndim == 1:
+            positions_on_stages_frames = positions_on_stages_frames.reshape(-1, 1)
+
+        positions = self._inv_transform.apply(positions_on_stages_frames)
+        if not is_broadcast:
+            if positions.size == 1:
+                # For simplicity return a scalar if the position has only one element
+                return positions.item()
+            else:
+                # This is the case where a vector is send for broadcasting. E.g. setting the
+                # position of a 1D stage as a vector for microscope simulations.
+                # e.g. test_vector_z_stage_matches_scalar_loop()
+                return positions.ravel()
+        else:
+            return positions
+
+    @position.setter
+    def position(self, value: Quantity["length"]):
+        value = np.atleast_1d(value)
+
+        is_broadcast = value.ndim > 1
+
+        if not is_broadcast:
+            value = value.reshape(-1, 1)
+
+        if value.shape[-2] != self.num_axis:
+            raise ValueError(f"Position must have {self.num_axis} elements, got {value.size}")
+
+        position_on_stages_frames = self._transform.apply(value)
+
+        if not is_broadcast:
+            position_on_stages_frames = position_on_stages_frames.ravel()
+
+        if self.backslash_distance is not None:
+            backslash_position = position_on_stages_frames + self.backslash_distance
+            self._set_position(backslash_position)
+            self.wait()
+
+        self._set_position(position_on_stages_frames)
+
+    @property
+    def transform(self) -> None | np.ndarray:
+        return self._transform
+
+    @transform.setter
+    def transform(self, t: None | np.ndarray):
+        if t is None:
+            t = Transform(np.eye(self.num_axis), None, None)
+
+        if t.transform.shape != (self.num_axis, self.num_axis):
+            raise ValueError(
+                f"Transform scaling part of Transform must be a {self.num_axis}x{self.num_axis} matrix, got {t.shape}"
+            )
+
+        self._transform = t
+        self._inv_transform = self._transform.inverse()
+
+    @abstractmethod
+    def _get_position(self) -> Quantity:
+        """Get the current position of the stage. This is the functin that
+        all Stage subclasses much implement. The function should return
+        the position of the stage in the stage's own coordinate system.
+        Typically, this function uses the hardware API to query the current position of the stage and returns it as a Quantity with appropriate units.
+        """
+        pass
+
+    @abstractmethod
+    def _set_position(self, value: Quantity):
+        """Set the current position of the stage. This is the function that
+        all Stage subclasses much implement. The function should set
+        the position of the stage in the stage's own coordinate system.
+        Typically, this function uses the hardware API to set the position of the stage to the specified value, which is a Quantity with appropriate units.
+        """
+        pass
+
+    @abstractmethod
+    def home(self):
+        """Home the stage."""
+        pass
+
+    @staticmethod
+    def movement_time(
+        distance: int, velocity: u.Quantity[1 / u.s], acceleration: u.Quantity[1 / u.s**2]
+    ) -> u.Quantity[u.s]:
+        """
+        Returns the time required to move a given distance with a given velocity and acceleration. This function assumes a trapezoidal velocity profile. The function calculates the time required to accelerate to the velocity, the time required to decelerate from the velocity, and the time required to move at constant velocity. If the distance is too short to reach the velocity, the function calculates the time required to accelerate and decelerate without reaching the velocity.
+
+        """
+        distance_acceleration = velocity**2 / (2 * acceleration)
+        ind_achieve_max_velocity = distance >= 2 * distance_acceleration
+        time = 2 * np.sqrt(distance / acceleration)
+        time[ind_achieve_max_velocity] = (
+            2 * velocity[ind_achieve_max_velocity] / acceleration[ind_achieve_max_velocity]
+            + (distance[ind_achieve_max_velocity] - 2 * distance_acceleration[ind_achieve_max_velocity])
+            / velocity[ind_achieve_max_velocity]
+        )
+        return time
