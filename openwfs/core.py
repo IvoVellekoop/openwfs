@@ -12,7 +12,7 @@ import numpy as np
 from astropy.units import Quantity
 from numpy.typing import ArrayLike
 
-from openwfs.utilities.utilities import get_pixel_size, set_pixel_size, unitless
+from .utilities.utilities import get_pixel_size, set_pixel_size, Transform
 
 
 class Device(ABC):
@@ -676,36 +676,62 @@ class PhaseSLM(ABC):
 class Stage(Actuator, ABC):
 
     def __init__(
-        self, duration: Quantity["time"], latency: Quantity["time"], num_axis: int, transform: None | np.ndarray = None
+        self,
+        duration: Quantity["time"],
+        latency: Quantity["time"],
+        num_axis: int,
+        transform: None | Transform = None,
+        backslash_distance: Quantity | None = None,
     ):
         super().__init__(duration=duration, latency=latency)
 
         self.num_axis = num_axis
         self.transform = transform
+        self.backslash_distance = backslash_distance
 
     @property
     def position(self) -> Quantity["length"]:
-        positions = self._get_position().to_value(u.um)
-        positions_on_stages_frames = np.append(np.asarray(positions), 1)
+        positions_on_stages_frames = np.atleast_1d(self._get_position())
+        is_broadcast = positions_on_stages_frames.ndim > 1
+        if positions_on_stages_frames.ndim == 1:
+            positions_on_stages_frames = positions_on_stages_frames.reshape(-1, 1)
 
-        positions = (self._inv_transform @ np.reshape(positions_on_stages_frames, (-1, 1))) * u.um
-        positions = positions[0:-1].reshape(-1)
-
-        if positions.size == 1:
-            return positions.item()
+        positions = self._inv_transform.apply(positions_on_stages_frames)
+        if not is_broadcast:
+            if positions.size == 1:
+                # For simplicity return a scalar if the position has only one element
+                return positions.item()
+            else:
+                # This is the case where a vector is send for broadcasting. E.g. setting the
+                # position of a 1D stage as a vector for microscope simulations.
+                # e.g. test_vector_z_stage_matches_scalar_loop()
+                return positions.ravel()
         else:
             return positions
 
     @position.setter
     def position(self, value: Quantity["length"]):
-        if value.size != self.num_axis:
+        value = np.atleast_1d(value)
+
+        is_broadcast = value.ndim > 1
+
+        if not is_broadcast:
+            value = value.reshape(-1, 1)
+
+        if value.shape[-2] != self.num_axis:
             raise ValueError(f"Position must have {self.num_axis} elements, got {value.size}")
 
-        values = np.reshape(np.append(value.to_value(u.um), 1), (-1, 1))
+        position_on_stages_frames = self._transform.apply(value)
 
-        position_on_stages_frames = self._transform @ values
+        if not is_broadcast:
+            position_on_stages_frames = position_on_stages_frames.ravel()
 
-        self._set_position(position_on_stages_frames[0:-1] * u.um)
+        if self.backslash_distance is not None:
+            backslash_position = position_on_stages_frames + self.backslash_distance
+            self._set_position(backslash_position)
+            self.wait()
+
+        self._set_position(position_on_stages_frames)
 
     @property
     def transform(self) -> None | np.ndarray:
@@ -714,12 +740,15 @@ class Stage(Actuator, ABC):
     @transform.setter
     def transform(self, t: None | np.ndarray):
         if t is None:
-            t = np.eye(self.num_axis + 1)
+            t = Transform(np.eye(self.num_axis), None, None)
 
-        if t.shape != (self.num_axis + 1, self.num_axis + 1):
-            raise ValueError(f"Transform must be a {self.num_axis + 1}x{self.num_axis + 1} matrix, got {t.shape}")
+        if t.transform.shape != (self.num_axis, self.num_axis):
+            raise ValueError(
+                f"Transform scaling part of Transform must be a {self.num_axis}x{self.num_axis} matrix, got {t.shape}"
+            )
+
         self._transform = t
-        self._inv_transform = np.linalg.inv(self._transform)
+        self._inv_transform = self._transform.inverse()
 
     @abstractmethod
     def _get_position(self) -> Quantity:

@@ -98,8 +98,16 @@ class ZaberLinearStage(Stage):
         protocol: str = "ascii",
         axis_number: int = None,
         transform: None | np.ndarray = None,
+        backslash_distance: Quantity | None = None,
     ):
-        super().__init__(self, duration=0 * u.ms, latency=0 * u.ms, num_axis=1, step_size=1 * u.nm, transform=transform)
+        super().__init__(
+            self,
+            duration=0 * u.ms,
+            latency=0 * u.ms,
+            num_axis=1,
+            transform=transform,
+            backslash_distance=backslash_distance,
+        )
 
         # open a serial port connection and store the object to keep the connection alive
         self._serial_port = _SerialPortConnection.open(port, protocol)

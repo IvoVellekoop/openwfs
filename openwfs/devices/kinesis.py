@@ -104,8 +104,16 @@ global_kinesis_handler = None
 
 class KinesisActuator(Stage):
 
-    def __init__(self, duration, latency, kinesis_folder, serial_number, device_codes, num_axis, transform):
-        super().__init__(duration=duration, latency=latency, num_axis=num_axis, transform=transform)
+    def __init__(
+        self, duration, latency, kinesis_folder, serial_number, device_codes, num_axis, transform, backslash_distance
+    ):
+        super().__init__(
+            duration=duration,
+            latency=latency,
+            num_axis=num_axis,
+            transform=transform,
+            backslash_distance=backslash_distance,
+        )
 
         required_dlls = [
             "Thorlabs.MotionControl.DeviceManagerCLI.dll",
@@ -229,6 +237,7 @@ class KCubeInertial(KinesisActuator):
         timeout: u.Quantity = 20 * u.s,
         kinesis_folder: str = None,
         transform: None | np.ndarray = None,
+        backslash_distance: np.ndarray | None = None,
     ):
 
         required_dlls = [
@@ -260,6 +269,7 @@ class KCubeInertial(KinesisActuator):
             device_codes=[KCubeInertialMotor.DevicePrefix_KIM101, KCubeInertialMotor.DevicePrefix_KIM001],
             num_axis=-1,  # Set a temporary value because the actual number of axes will be determined after connecting to the device
             transform=transform,
+            backslash_distance=backslash_distance,
         )
 
         self.device = KCubeInertialMotor.CreateKCubeInertialMotor(self.serial_number)
@@ -511,6 +521,7 @@ class MotorizedFilterFlip(KinesisActuator):
             device_codes=[FilterFlipper.DevicePrefix],
             num_axis=1,
             transform=transform,
+            backslash_distance=None,
         )
 
         # create new device

@@ -364,12 +364,19 @@ class LinearStage(Stage):
     Mimics a single-axis stage actuator.
     """
 
-    def __init__(self, step_size: Quantity["length"], transform: None | np.ndarray = None):
+    def __init__(
+        self,
+        step_size: Quantity["length"],
+        transform: None | np.ndarray = None,
+        backslash_distance: Quantity | None = None,
+    ):
         """
         Args:
             step_size (Quantity[u.um]): The step size of the stage along `axis` (in micrometers).
         """
-        super().__init__(duration=0 * u.ms, latency=0 * u.ms, num_axis=1, transform=transform)
+        super().__init__(
+            duration=0 * u.ms, latency=0 * u.ms, num_axis=1, transform=transform, backslash_distance=backslash_distance
+        )
         self._position = 0.0 * u.um
         self._step_size = step_size.to(u.um)
         self.num_axis = 1  # number of axes for this stage, used in MultiAxesStage

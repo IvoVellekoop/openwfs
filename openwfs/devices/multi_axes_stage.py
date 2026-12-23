@@ -1,12 +1,15 @@
-from openwfs.core import Stage
+from ..core import Stage
 import numpy as np
 import astropy.units as u
 from astropy.units import Quantity
+from ..utilities import Transform
 
 
 class MultiAxesStage(Stage):
 
-    def __init__(self, stages: list[Stage], transform: np.ndarray | None = None):
+    def __init__(
+        self, stages: list[Stage], transform: Transform | None = None, backslash_distance: Quantity | None = None
+    ):
         """
         Returns a MultiAxesStage which creates a multi-dimensional stage from a list of stages. A transformation matrix can be provided to map the position in the MultiAxesStage frame to the positions in the individual stages' frames.
 
@@ -15,7 +18,13 @@ class MultiAxesStage(Stage):
             transform: A affine matrix that maps the frame of the MultiAxesStage to the frames of the individual stages. If None, an identity matrix is used.
         """
         num_axis = np.sum([stage.num_axis for stage in stages])
-        super().__init__(duration=np.inf * u.ms, latency=0 * u.ms, num_axis=num_axis, transform=transform)
+        super().__init__(
+            duration=np.inf * u.ms,
+            latency=0 * u.ms,
+            num_axis=num_axis,
+            transform=transform,
+            backslash_distance=backslash_distance,
+        )
         self._stages = stages
 
     def _get_position(self) -> Quantity:

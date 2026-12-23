@@ -11,10 +11,10 @@ from openwfs.processors import SingleRoi
 from openwfs.simulation import Microscope, Camera, StaticSource, SLM
 from openwfs.simulation.microscope import _PSF, _Pupil_Field, _Propagator
 from openwfs.utilities import get_pixel_size, Transform, set_extent, project, get_extent
-from openwfs.utilities.patterns import tilt, gaussian, parabola, binary_grating, propagation, disk, airy_psf
+from openwfs.utilities.patterns import tilt, parabola, binary_grating, propagation, disk, airy_psf
 from openwfs.utilities.tests import get_test_microscope
 import cv2
-from openwfs.devices.slm import SLM as realSLM, slm
+from openwfs.devices.slm import SLM as realSLM
 from astropy.units import Quantity
 from numpy.testing import assert_allclose
 
@@ -441,10 +441,13 @@ def test_mock_microscope_with_transform():
         transform=transform,
         coordinate_system="full",
         physical_size=u.Quantity([2, 7], u.mm),
+        hidden=True,
     )
 
     # slm without transform, to test that the transform is applied correctly
-    slm_I = realSLM(shape=(700, 1400), monitor_id=0, coordinate_system="full", physical_size=u.Quantity([2, 7], u.mm))
+    slm_I = realSLM(
+        shape=(700, 1400), monitor_id=0, coordinate_system="full", physical_size=u.Quantity([2, 7], u.mm), hidden=True
+    )
 
     data = np.ones((700, 1400))  # mock data for the source, with a rectangle in the middle
     data[300:600, 300:1000] = 0
@@ -503,6 +506,7 @@ def test_mock_microscope_with_transform():
         transform=transform,
         coordinate_system="full",
         physical_size=u.Quantity([2, 7], u.mm),
+        hidden=True,
     )
     slm.set_phases(phases)
     assert not np.allclose(
@@ -641,7 +645,7 @@ def test_transform_Pupil_Field(physical_size):
     glfw.init()
     if not glfw.get_monitors():
         pytest.skip("No monitors found", allow_module_level=True)
-    slm = realSLM(shape=(700, 1400), monitor_id=0, coordinate_system="full", physical_size=physical_size)
+    slm = realSLM(shape=(700, 1400), monitor_id=0, coordinate_system="full", physical_size=physical_size, hidden=True)
     phi = disk((700, 1400), radius=1, extent=2)
     data = np.ones((700, 1400))
     data[300:600, 300:600] = 0
@@ -688,7 +692,14 @@ def test_transform_slm():
     extent = u.Quantity([2, 7], u.mm)
 
     transform = Transform(np.eye(2), (0, 0), (0.0, 1))
-    slm = realSLM(shape=(700, 1400), monitor_id=0, transform=transform, coordinate_system="full", physical_size=extent)
+    slm = realSLM(
+        shape=(700, 1400),
+        monitor_id=0,
+        transform=transform,
+        coordinate_system="full",
+        physical_size=extent,
+        hidden=True,
+    )
     slm.set_phases(disk((700, 1400), radius=1, extent=3))
 
     disk2 = disk((700, 1400), radius=1, extent=3, offset=(0, 1.5))
@@ -730,6 +741,7 @@ def test_microscope_incident_field_extent_units():
         transform=transform,
         coordinate_system="full",
         physical_size=u.Quantity([2, 7], u.mm),
+        hidden=True,
     )
     source = StaticSource(data=np.ones((700, 1400)), pixel_size=0.2 * u.um)
 
@@ -825,6 +837,7 @@ def test_vector_z_stage_matches_scalar_loop():
         shape=(1200, 1920),
         physical_size=Quantity((9.6, 15.36), "mm"),
         coordinate_system="full",
+        hidden=True,
     )
     src = StaticSource(data=pat)
     mic = Microscope(
@@ -853,15 +866,15 @@ def test_vector_z_stage_matches_scalar_loop():
     distances = np.linspace(-50, 20, 5) * u.um
 
     # Compute all z positions at once
-    micz.z_stage.position = distances[None, None, :]
+    micz.z_stage.position = distances[None, :]
 
     pupil_field_z = micz.pupil_field.read()
     propagated_field_z = micz.propagated_pupil_field.read()
     psf_z = micz.psf.read()
     imgs_z = micz.read()
 
-    assert propagated_field_z.shape[-1] == len(distances)
-    assert psf_z.shape[-1] == len(distances)
+    assert propagated_field_z.shape[0] == len(distances)
+    assert psf_z.shape[0] == len(distances)
 
     # Compare each z-slice with the scalar microscope
     for index, distance in enumerate(distances):
@@ -878,17 +891,17 @@ def test_vector_z_stage_matches_scalar_loop():
 
         np.testing.assert_allclose(
             propagated_field,
-            propagated_field_z[..., index],
+            propagated_field_z[index],
         )
 
         np.testing.assert_allclose(
             psf,
-            psf_z[..., index],
+            psf_z[index],
         )
 
         np.testing.assert_allclose(
             mic.read(),
-            imgs_z[..., index],
+            imgs_z[index],
         )
 
 

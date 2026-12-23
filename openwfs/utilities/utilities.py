@@ -99,6 +99,21 @@ class Transform:
         self.source_origin = Quantity(source_origin) if source_origin is not None else None
         self.destination_origin = Quantity(destination_origin) if destination_origin is not None else None
 
+        # Check the size of the vector and matrix are compatible
+        if self.transform.ndim != 2:
+            raise ValueError(f"Transform must be a 2D array, got {self.transform.ndim}D array")
+
+        shape = self.transform.shape
+        if shape[0] != shape[1]:
+            raise ValueError(f"Transform must be a square matrix, got shape {shape}")
+
+        for i in [self.source_origin, self.destination_origin]:
+            if i is not None:
+                if i.size != shape[0]:
+                    raise ValueError(
+                        f"source_origin and destination_origin must have the same number of elements as the transform matrix, got {i.size} elements and a {shape[0]}x{shape[1]} transform matrix"
+                    )
+
         if source_origin is not None:
             self.destination_unit(self.source_origin.unit)  # check if the units are compatible
 

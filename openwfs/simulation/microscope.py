@@ -183,15 +183,15 @@ class Microscope(Processor):
             np.ndarray: The resulting image as it would appear on a camera sensor.
         """
         shift = self.xy_stage.position
-        source = place(self.data_shape[:2], self.pixel_size, source, shift)
+        source = place(self.data_shape[-2:], self.pixel_size, source, shift)
 
         if psf.ndim == 3:
             source = np.broadcast_to(
-                source[..., None], psf.shape
+                source[None, ...], psf.shape
             )  # add a z dimension to the source if the psf has a z dimension
 
         # axes=(0, 1) ensures that the convolution is only done in the spatial dimensions, not in the z dimension if it exists.
-        return fftconvolve(source, psf, mode="same", axes=(0, 1))
+        return fftconvolve(source, psf, mode="same", axes=(-2, -1))
 
     @property
     def abbe_limit(self) -> Quantity:
@@ -375,33 +375,38 @@ class _Propagator(Processor):
         ), "The pupil field must have an extent in normalized pupil coordinates."
         pupil_extent = get_extent(pupil_field)
 
+        z_stage_position = self.z_stage.position
+
+        position_is_scalar = np.ndim(z_stage_position) == 0
+        position = np.atleast_1d(z_stage_position).reshape(-1)
+
         # Add defocus from z-stage
-        if self.z_stage is not None:
-            phase = propagation(
-                self._data_shape,
-                distance=self.z_stage.position,
-                wavelength=self.wavelength,
-                refractive_index=self.immersion_refractive_index,
-                extent=pupil_extent,
-                numerical_aperture=self.numerical_aperture,
-            )
+        phase = propagation(
+            self._data_shape,
+            distance=position,
+            wavelength=self.wavelength,
+            refractive_index=self.immersion_refractive_index,
+            extent=pupil_extent,
+            numerical_aperture=self.numerical_aperture,
+        )
 
-            # add a z dimension to the pupil field if the phase has a z dimension
-            if phase.ndim == 3:
-                pupil_field = pupil_field[:, :, None]
-                pupil_extent = (*pupil_extent, 0)
+        # add a z dimension to the pupil field if the phase has a z dimension
+        pupil_field = pupil_field[None, :, :] * np.exp(1j * phase)
 
-            pupil_field = pupil_field * np.exp(1j * phase)
+        # performing operations on the pupil field removes the extent, so we need to set it again before returning
+        pupil_extent = (0, *pupil_extent)
+        if position_is_scalar:
+            pupil_extent = pupil_extent[1:]
+            pupil_field = pupil_field[0]
 
-            # performing operations on the pupil field removes the extent, so we need to set it again before returning
-            pupil_field = set_extent(1.0 * pupil_field, pupil_extent)
+        pupil_field = set_extent(1.0 * pupil_field, pupil_extent)
 
         return pupil_field
 
     @property
     def data_shape(self) -> tuple:
         if np.ndim(self.z_stage.position) > 0:
-            return (*self._data_shape, len(self.z_stage.position))
+            return (self.z_stage.position.size, *self._data_shape)
 
         return self._data_shape
 
@@ -440,17 +445,17 @@ class _PSF(Processor):
             get_extent(pupil_field) is not None
         ), "The pupil field must have an extent in normalized pupil coordinates."
 
-        pupil_extent = get_extent(pupil_field)[:2]
+        pupil_extent = get_extent(pupil_field)[-2:]
 
-        psf = np.abs(np.fft.ifft2(pupil_field, axes=(0, 1))) ** 2
+        psf = np.abs(np.fft.ifft2(pupil_field, axes=(-1, -2))) ** 2
 
-        pupil_field = patterns.disk(self.data_shape[:2], radius=1.0, extent=pupil_extent)
+        pupil_field = patterns.disk(self.data_shape[-2:], radius=1.0, extent=pupil_extent)
         pupil_area = np.sum(pupil_field)  # TODO (efficiency): compute area directly from radius
 
         # Only use the spatial dimensions for normalization and not the z dimension if it exists
-        spatial_size = psf.shape[0] * psf.shape[1]
+        spatial_size = psf.shape[-1] * psf.shape[-2]
 
-        psf = np.fft.ifftshift(psf, axes=(0, 1)) * (spatial_size / pupil_area)
+        psf = np.fft.ifftshift(psf, axes=(-1, -2)) * (spatial_size / pupil_area)
 
         # assuming focal length etc... of objective are the same, the area of the back focal plane should scale quadratically with
         # the numerical aperture, so the PSF should be scaled by the square of the numerical aperture to account for this.
@@ -460,20 +465,20 @@ class _PSF(Processor):
 
         # ifft_shift shifts psf by 1 pixel when off centre, both when the array is odd and even
         # Compensate for this by rolling the kernel by -1 pixel in both x and y directions
-        psf = np.roll(psf, -1, axis=(0, 1))
+        psf = np.roll(psf, -1, axis=(-1, -2))
 
         psf = psf**self.nonlinearity  # added for higher order microscopy (e.g. two-photon)
 
         # z is the last dimension and has no spatial extent
         psf_extent = Quantity(
-            np.asarray(psf.shape[:2])
+            np.asarray(psf.shape[-2:])
             * self.pupil_field.wavelength
             / (self._numerical_aperture * Quantity(pupil_extent))
         )
 
         if psf.ndim == 3 and np.ndim(psf_extent) != 0:
             psf_extent = Quantity(
-                (*psf_extent, 0 * psf_extent.unit)
+                (0 * psf_extent.unit, *psf_extent)
             )  # add a z dimension to the extent if the psf has a z dimension
 
         return set_extent(psf, psf_extent)
