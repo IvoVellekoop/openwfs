@@ -1,5 +1,4 @@
-import warnings
-from typing import Optional, Union
+from typing import Optional
 
 from array_api_compat import array_namespace
 import astropy.units as u
@@ -12,9 +11,8 @@ import torch
 from openwfs.utilities.utilities import set_extent, get_extent, unitless
 
 from ..core import Processor, Detector
-from ..plot_utilities import imshow  # noqa - for debugging
-from ..simulation.mockdevices import XYStage, LinearStage, StaticSource
-from ..utilities import project, place, Transform, get_pixel_size, patterns, get_extent
+from ..simulation.mockdevices import XYStage, LinearStage
+from ..utilities import project, place, Transform, patterns, get_extent, coordinate_range
 from ..utilities.patterns import propagation
 
 
@@ -379,19 +377,21 @@ class _Propagator(Processor):
         # Add defocus from z-stage
         if self.z_stage is not None:
             phase = propagation(
-                self._data_shape,
-                distance=self.z_stage.position,
+                shape=self._data_shape,
+                distance=np.atleast_1d(self.z_stage.position)[:, None, None],
                 wavelength=self.wavelength,
                 refractive_index=self.immersion_refractive_index,
-                extent=pupil_extent,
                 numerical_aperture=self.numerical_aperture,
+                extent=pupil_extent,
             )
 
-            # add a z dimension to the pupil field if the phase has a z dimension
-            if phase.ndim == 3:
-                pupil_extent = (0, *pupil_extent)
+            pupil_field = pupil_field[None, :, :] * np.exp(1j * phase)
 
-            pupil_field = pupil_field * np.exp(1j * phase)
+            # add a z dimension to the pupil field if the phase has a z dimension
+            if self.z_stage.position.ndim == 0:
+                pupil_field = pupil_field.reshape(self._data_shape)
+            else:
+                pupil_extent = (0, *pupil_extent)
 
             # performing operations on the pupil field removes the extent, so we need to set it again before returning
             pupil_field = set_extent(1.0 * pupil_field, pupil_extent)

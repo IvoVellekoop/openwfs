@@ -98,7 +98,7 @@ def propagation(
         xp.zeros_like(safe_k_z),
     )
 
-    return unitless(k_z * distance[..., None, None])
+    return unitless(k_z * distance)
 
 
 def disk(
